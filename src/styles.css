@@ -1,0 +1,131 @@
+:root {
+  color: #f3efe7;
+  background-color: #0c1118;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 8% 12%, rgba(243, 145, 23, 0.2), transparent 44%),
+    radial-gradient(circle at 92% 88%, rgba(27, 102, 160, 0.2), transparent 36%),
+    linear-gradient(145deg, #0c1118, #0f1724 62%, #0d1116);
+}
+
+.app-shell {
+  max-width: 1500px;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.layout-grid {
+  align-items: stretch;
+  height: 100%;
+}
+
+.panel,
+.metric-card {
+  background: rgba(19, 26, 36, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.accounts-scroll {
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+}
+
+.items-scroll {
+  max-height: calc(100vh - 390px);
+  overflow-y: auto;
+}
+
+.metric-card {
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.metric-label {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.metric-value {
+  margin: 0;
+  line-height: 1;
+  font-size: clamp(36px, 4vw, 52px);
+  text-align: right;
+}
+
+.account-row {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 10px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.account-row:hover {
+  border-color: rgba(243, 145, 23, 0.5);
+  transform: translateY(-1px);
+}
+
+.account-row-active {
+  border-color: rgba(243, 145, 23, 0.8);
+  background: rgba(243, 145, 23, 0.12);
+}
+
+.account-title {
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.avatar-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.avatar-queue-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(12, 17, 24, 0.95);
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+.account-value {
+  font-size: 12px;
+  color: #c6d0de;
+}
+
+.header-sort {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .metric-card {
+    min-height: 110px;
+  }
+}
