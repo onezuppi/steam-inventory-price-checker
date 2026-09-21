@@ -22,7 +22,8 @@ import React, { useMemo, useState } from "react";
 import { useCollection } from "./hooks/useCollection";
 import type { AccountStats, ItemRow } from "./types/models";
 
-type SortKey = "name" | "amount" | "price" | "total" | "accounts";
+type SortKey = "name" | "amount" | "price" | "lisPrice" | "pricePercentOfSteam" | "total" | "lisTotal" | "accounts";
+type RecommendationSortKey = "name" | "amount" | "lisPrice" | "pricePercentOfSteam" | "lisTotal";
 type SortDirection = "asc" | "desc";
 
 const currency = new Intl.NumberFormat("en-US", {
@@ -69,6 +70,8 @@ const App = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("total");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [recommendationSortKey, setRecommendationSortKey] = useState<RecommendationSortKey>("lisTotal");
+  const [recommendationSortDirection, setRecommendationSortDirection] = useState<SortDirection>("desc");
 
   const statsById = useMemo(() => {
     return new Map(stats.map((row) => [row.id64, row]));
@@ -107,8 +110,19 @@ const App = () => {
       if (sortKey === "price") {
         return a.price - b.price;
       }
+      if (sortKey === "lisPrice") {
+        return a.lisPrice - b.lisPrice;
+      }
+      if (sortKey === "pricePercentOfSteam") {
+        const aPercent = a.pricePercentOfSteam ?? -1;
+        const bPercent = b.pricePercentOfSteam ?? -1;
+        return aPercent - bPercent;
+      }
       if (sortKey === "accounts") {
         return a.accountCount - b.accountCount;
+      }
+      if (sortKey === "lisTotal") {
+        return a.lisTotal - b.lisTotal;
       }
       return a.total - b.total;
     });
@@ -119,6 +133,46 @@ const App = () => {
 
     return prepared;
   }, [items, sortDirection, sortKey]);
+
+  const topSellItems = useMemo(() => {
+    const candidates = [...items]
+      .filter((item) => item.lisPrice > 0)
+      .sort((a, b) => b.lisTotal - a.lisTotal)
+      .slice(0, 5);
+
+    candidates.sort((a, b) => {
+      if (recommendationSortKey === "name") {
+        return a.name.localeCompare(b.name);
+      }
+      if (recommendationSortKey === "amount") {
+        return a.amount - b.amount;
+      }
+      if (recommendationSortKey === "lisPrice") {
+        return a.lisPrice - b.lisPrice;
+      }
+      if (recommendationSortKey === "pricePercentOfSteam") {
+        return (a.pricePercentOfSteam ?? -1) - (b.pricePercentOfSteam ?? -1);
+      }
+      return a.lisTotal - b.lisTotal;
+    });
+
+    if (recommendationSortDirection === "desc") {
+      candidates.reverse();
+    }
+
+    return candidates;
+  }, [items, recommendationSortDirection, recommendationSortKey]);
+
+  const lisPricedItemsCount = useMemo(() => {
+    return items.filter((item) => item.lisPrice > 0).length;
+  }, [items]);
+
+  const formatSource = (item: ItemRow) => {
+    if (item.lisPrice > 0) {
+      return item.priceStale ? "LIS-SKINS (cached)" : "LIS-SKINS";
+    }
+    return item.priceSource || "Unknown";
+  };
 
   const totals = useMemo(() => {
     if (selectedAccount) {
@@ -178,11 +232,25 @@ const App = () => {
     setSortDirection(key === "name" ? "asc" : "desc");
   };
 
-  const renderSortLabel = (label: string, key: SortKey) => {
-    if (sortKey !== key) {
+  const onRecommendationSort = (key: RecommendationSortKey) => {
+    if (recommendationSortKey === key) {
+      setRecommendationSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setRecommendationSortKey(key);
+    setRecommendationSortDirection(key === "name" ? "asc" : "desc");
+  };
+
+  const renderSortLabel = (
+    label: string,
+    key: SortKey | RecommendationSortKey,
+    activeKey: SortKey | RecommendationSortKey = sortKey,
+    activeDirection: SortDirection = sortDirection
+  ) => {
+    if (activeKey !== key) {
       return label;
     }
-    return `${label} ${sortDirection === "asc" ? "^" : "v"}`;
+    return `${label} ${activeDirection === "asc" ? "^" : "v"}`;
   };
 
   const renderAccountRow = (id: string, title: string, row?: AccountStats) => {
@@ -285,7 +353,7 @@ const App = () => {
               <Grid.Col md={4} sm={12}>
                 <Card className="metric-card" p="lg" radius="md">
                   <Text color="dimmed" className="metric-label">
-                    Inventory value
+                    Steam value
                   </Text>
                   <Title order={2} className="metric-value">
                     {currency.format(totals.value)}
@@ -314,10 +382,93 @@ const App = () => {
               </Grid.Col>
             </Grid>
 
+            <Card className="recommendation-card" p="lg" radius="md">
+              <Group position="apart" align="flex-start" mb="sm">
+                <Box>
+                  <Title order={3}>Best candidates to sell on LIS-SKINS</Title>
+                  <Text color="dimmed" size="sm">
+                    Steam remains the main valuation. LIS-SKINS columns compare the possible sale price and payout.
+                  </Text>
+                </Box>
+                <Badge color={lisPricedItemsCount ? "teal" : "orange"}>
+                  {items.length ? `${lisPricedItemsCount}/${items.length} matched` : "No scan yet"}
+                </Badge>
+              </Group>
+
+              {topSellItems.length ? (
+                <Table striped highlightOnHover verticalSpacing="xs">
+                  <thead>
+                    <tr>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("name")}>
+                          {renderSortLabel("Item", "name", recommendationSortKey, recommendationSortDirection)}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("amount")}>
+                          {renderSortLabel("Amount", "amount", recommendationSortKey, recommendationSortDirection)}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("lisPrice")}>
+                          {renderSortLabel("LIS price", "lisPrice", recommendationSortKey, recommendationSortDirection)}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("pricePercentOfSteam")}>
+                          {renderSortLabel(
+                            "LIS price / Steam price %",
+                            "pricePercentOfSteam",
+                            recommendationSortKey,
+                            recommendationSortDirection
+                          )}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("lisTotal")}>
+                          {renderSortLabel("LIS payout", "lisTotal", recommendationSortKey, recommendationSortDirection)}
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topSellItems.map((item) => (
+                      <tr key={`recommendation-${item.name}`}>
+                        <td>
+                          <Text weight={600}>{item.name}</Text>
+                          <Text size="xs" color="dimmed">
+                            {formatSource(item)}
+                            {item.marketCount !== null && item.marketCount !== undefined ? ` | ${item.marketCount} listed` : ""}
+                          </Text>
+                        </td>
+                        <td>{item.amount}</td>
+                        <td>
+                          <Text>{currency.format(item.lisPrice)}</Text>
+                          <Text size="xs" color="dimmed">
+                            Steam: {currency.format(item.steamPrice)}
+                          </Text>
+                        </td>
+                        <td>{item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(2)}%`}</td>
+                        <td>
+                          <Text weight={700} color="teal">
+                            {currency.format(item.lisTotal)}
+                          </Text>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              ) : (
+                <Text color="dimmed">
+                  Scan an account to load the current LIS-SKINS price list and get a ranked sell recommendation.
+                </Text>
+              )}
+            </Card>
+
             <Card className="panel" p="lg" radius="md">
               <Group position="apart" align="flex-start" mb="sm">
                 <Box>
-                  <Title order={3}>{selectedAccount ? selectedAccount.nickname : "All items list"}</Title>
+                  <Title order={3}>{selectedAccount ? selectedAccount.nickname : "All accounts - skins"}</Title>
                   <Text color="dimmed" size="sm">
                     {progress?.message || "Ready to scan"}
                   </Text>
@@ -371,12 +522,27 @@ const App = () => {
                       </th>
                       <th>
                         <button className="header-sort" type="button" onClick={() => onSort("price")}>
-                          {renderSortLabel("Price", "price")}
+                          {renderSortLabel("Steam price", "price")}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onSort("lisPrice")}>
+                          {renderSortLabel("LIS price", "lisPrice")}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onSort("pricePercentOfSteam")}>
+                          {renderSortLabel("LIS price / Steam price %", "pricePercentOfSteam")}
                         </button>
                       </th>
                       <th>
                         <button className="header-sort" type="button" onClick={() => onSort("total")}>
-                          {renderSortLabel("Total", "total")}
+                          {renderSortLabel("Steam total", "total")}
+                        </button>
+                      </th>
+                      <th>
+                        <button className="header-sort" type="button" onClick={() => onSort("lisTotal")}>
+                          {renderSortLabel("LIS total", "lisTotal")}
                         </button>
                       </th>
                       {selectedAccountId === "all" ? (
@@ -393,16 +559,31 @@ const App = () => {
                       <tr key={item.name}>
                         <td>
                           <Text weight={600}>{item.name}</Text>
-                          {selectedAccountId === "all" ? (
+                          <Text size="xs" color={item.lisPrice > 0 ? "teal" : "dimmed"}>
+                            {formatSource(item)}
+                          </Text>
+                        </td>
+                        <td>{item.amount}</td>
+                        <td>
+                          <Text>{currency.format(item.price)}</Text>
+                        </td>
+                        <td>
+                          <Text>{item.lisPrice > 0 ? currency.format(item.lisPrice) : "-"}</Text>
+                          <Text size="xs" color="dimmed">
+                            {item.lisPrice > 0 ? formatSource(item) : "Not listed"}
+                          </Text>
+                        </td>
+                        <td>{item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(2)}%`}</td>
+                        <td>{currency.format(item.total)}</td>
+                        <td>{item.lisTotal > 0 ? currency.format(item.lisTotal) : "-"}</td>
+                        {selectedAccountId === "all" ? (
+                          <td>
+                            <Text weight={600}>{item.accountCount}</Text>
                             <Text size="xs" color="dimmed">
                               {item.accounts.map((entry) => `${entry.nickname} x${entry.amount}`).join(", ")}
                             </Text>
-                          ) : null}
-                        </td>
-                        <td>{item.amount}</td>
-                        <td>{currency.format(item.price)}</td>
-                        <td>{currency.format(item.total)}</td>
-                        {selectedAccountId === "all" ? <td>{item.accountCount}</td> : null}
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>

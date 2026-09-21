@@ -2,6 +2,7 @@ const EventEmitter = require("events");
 const { getAccounts, updateAccountProfiles } = require("./services/accounts");
 const cache = require("./services/cache");
 const { fetchInventory, fetchMarketPrice, fetchProfileSummary } = require("./services/steam");
+const lisSkins = require("./services/lisSkins");
 
 const emitter = new EventEmitter();
 
@@ -19,6 +20,9 @@ let lastSummary = {
 };
 let lastInventory = {};
 let lastPriceMap = {};
+let lastLisPriceMap = {};
+let lastSteamPriceMap = {};
+let lastPriceDetails = {};
 let lastProfiles = {};
 let progressState = {
   stage: "idle",
@@ -135,20 +139,100 @@ async function startCollection(targetIds) {
     ];
 
     progressState.stage = "pricing";
-    progressState.message = "Resolving prices";
+    progressState.message = "Loading LIS-SKINS prices";
     progressState.totalItems = uniqueItems.length;
     progressState.processedItems = 0;
     emitProgress();
 
+    let lisPrices = new Map();
+    let lisFetchedAt = Date.now();
+    let lisPricesStale = false;
+    let lisPricesAvailable = false;
+    try {
+      const lisResult = await lisSkins.getPrices(uniqueItems);
+      lisPrices = lisResult.prices;
+      lisFetchedAt = lisResult.fetchedAt;
+      lisPricesStale = lisResult.stale;
+      lisPricesAvailable = true;
+      progressState.message = lisPricesStale ? "Using cached LIS-SKINS prices" : "LIS-SKINS prices loaded";
+      emitProgress();
+    } catch (error) {
+      errors.push(`LIS-SKINS: ${error.message}`);
+      progressState.message = "LIS-SKINS unavailable, using Steam prices";
+      emitProgress();
+    }
+
     const { cached, stale, missing } = await cache.getMany(uniqueItems);
+    const steamPriceMap = { ...lastSteamPriceMap, ...cached };
     const priceMap = { ...lastPriceMap, ...cached };
+    const lisPriceMap = { ...lastLisPriceMap };
+    const priceDetails = { ...lastPriceDetails };
+
+    Object.entries(cached).forEach(([name, price]) => {
+      priceDetails[name] = {
+        ...(priceDetails[name] || {}),
+        steamPriceUpdatedAt: null,
+        steamPriceStale: false,
+      };
+    });
+
+    uniqueItems.filter((name) => lisPrices.has(name)).forEach((name) => {
+      const item = lisPrices.get(name);
+      lisPriceMap[name] = item.price;
+      priceDetails[name] = {
+        ...(priceDetails[name] || {}),
+        source: "LIS-SKINS",
+        updatedAt: new Date(lisFetchedAt).toISOString(),
+        stale: lisPricesStale,
+        url: item.url,
+        count: item.count,
+      };
+    });
+
+    if (lisPricesAvailable) {
+      uniqueItems.filter((name) => !lisPrices.has(name)).forEach((name) => {
+        delete lisPriceMap[name];
+      });
+    }
+
+    uniqueItems.filter((name) => !lisPrices.has(name)).forEach((name) => {
+      if (Object.prototype.hasOwnProperty.call(steamPriceMap, name)) {
+        priceMap[name] = steamPriceMap[name];
+        priceDetails[name] = {
+          ...(priceDetails[name] || {}),
+          source: "Steam Market cache",
+          updatedAt: null,
+          stale: true,
+          url: "",
+          count: null,
+        };
+      }
+    });
+
     const toResolve = [...new Set([...stale, ...missing])];
 
     for (const name of toResolve) {
       try {
         const { price, rawLowest, rawMedian, source } = await fetchMarketPrice(name);
+        steamPriceMap[name] = price;
         priceMap[name] = price;
         await cache.upsert(name, price, source, rawLowest, rawMedian);
+        priceDetails[name] = {
+          ...(priceDetails[name] || {}),
+          source: "Steam Market",
+          ...(lisPrices.has(name)
+            ? {
+                source: "LIS-SKINS",
+                steamPriceUpdatedAt: new Date().toISOString(),
+                steamPriceStale: false,
+              }
+            : {
+                updatedAt: new Date().toISOString(),
+                stale: false,
+                url: "",
+                count: null,
+              }),
+        };
       } catch (error) {
         errors.push(`price ${name}: ${error.message}`);
       }
@@ -168,6 +252,9 @@ async function startCollection(targetIds) {
     };
 
     lastPriceMap = priceMap;
+    lastLisPriceMap = lisPriceMap;
+    lastSteamPriceMap = steamPriceMap;
+    lastPriceDetails = priceDetails;
 
     const nextRows = accounts.map((account) => {
       const profile = lastProfiles[account.id64] || {};
@@ -253,6 +340,17 @@ function getStats() {
   return { rows: lastStats, summary: lastSummary };
 }
 
+function getPriceComparison(name) {
+  const steamPrice = lastPriceMap[name] || lastSteamPriceMap[name] || 0;
+  const lisPrice = lastLisPriceMap[name] || 0;
+  return {
+    price: steamPrice,
+    steamPrice,
+    lisPrice,
+    pricePercentOfSteam: lisPrice > 0 && steamPrice > 0 ? parseFloat(((lisPrice / steamPrice) * 100).toFixed(2)) : null,
+  };
+}
+
 function getAccountItems(accountId) {
   const accountsById = new Map(lastStats.map((row) => [row.id64, row.nickname]));
 
@@ -263,24 +361,39 @@ function getAccountItems(accountId) {
       const nickname = accountsById.get(id64) || id64;
       Object.entries(snapshot.name_counts || {}).forEach(([name, count]) => {
         const amount = Number(count || 0);
-        const price = lastPriceMap[name] || 0;
-        const total = price * amount;
+        const comparison = getPriceComparison(name);
+        const total = comparison.steamPrice * amount;
+        const lisTotal = comparison.lisPrice * amount;
 
         if (!aggregate.has(name)) {
+          const priceDetails = lastPriceDetails[name] || {};
           aggregate.set(name, {
             name,
             amount: 0,
-            price,
+            price: comparison.price,
+            steamPrice: comparison.steamPrice,
+            lisPrice: comparison.lisPrice,
+            pricePercentOfSteam: comparison.pricePercentOfSteam,
             total: 0,
+            lisTotal: 0,
             accountCount: 0,
             accounts: [],
+            priceSource: comparison.lisPrice > 0 ? "LIS-SKINS" : "Steam Market",
+            priceUpdatedAt: priceDetails.updatedAt || null,
+            priceStale: Boolean(priceDetails.stale),
+            marketUrl: priceDetails.url || "",
+            marketCount: priceDetails.count ?? null,
           });
         }
 
         const row = aggregate.get(name);
         row.amount += amount;
-        row.price = price;
+        row.price = comparison.price;
+        row.steamPrice = comparison.steamPrice;
+        row.lisPrice = comparison.lisPrice;
+        row.pricePercentOfSteam = comparison.pricePercentOfSteam;
         row.total += total;
+        row.lisTotal += lisTotal;
         row.accounts.push({
           id64,
           nickname,
@@ -309,21 +422,31 @@ function getAccountItems(accountId) {
   return Object.entries(snapshot.name_counts || {})
     .map(([name, count]) => {
       const amount = Number(count || 0);
-      const price = lastPriceMap[name] || 0;
+      const comparison = getPriceComparison(name);
+      const priceDetails = lastPriceDetails[name] || {};
       return {
         name,
         amount,
-        price,
-        total: parseFloat((price * amount).toFixed(2)),
+        price: comparison.price,
+        steamPrice: comparison.steamPrice,
+        lisPrice: comparison.lisPrice,
+        pricePercentOfSteam: comparison.pricePercentOfSteam,
+        total: parseFloat((comparison.steamPrice * amount).toFixed(2)),
+        lisTotal: parseFloat((comparison.lisPrice * amount).toFixed(2)),
         accountCount: 1,
         accounts: [
           {
             id64: accountId,
             nickname,
             amount,
-            total: parseFloat((price * amount).toFixed(2)),
+            total: parseFloat((comparison.steamPrice * amount).toFixed(2)),
           },
         ],
+        priceSource: comparison.lisPrice > 0 ? "LIS-SKINS" : "Steam Market",
+        priceUpdatedAt: priceDetails.updatedAt || null,
+        priceStale: Boolean(priceDetails.stale),
+        marketUrl: priceDetails.url || "",
+        marketCount: priceDetails.count ?? null,
       };
     })
     .sort((a, b) => b.total - a.total);

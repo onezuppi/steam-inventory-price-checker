@@ -46,13 +46,23 @@ export interface ItemAccountBreakdown {
   nickname: string;
   amount: number;
   total: number;
+  lisTotal?: number;
 }
 
 export interface ItemRow {
   name: string;
   amount: number;
   price: number;
+  steamPrice: number;
+  lisPrice: number;
+  pricePercentOfSteam: number | null;
   total: number;
+  lisTotal: number;
   accountCount: number;
   accounts: ItemAccountBreakdown[];
+  priceSource?: string;
+  priceUpdatedAt?: string | null;
+  priceStale?: boolean;
+  marketUrl?: string;
+  marketCount?: number | null;
 }

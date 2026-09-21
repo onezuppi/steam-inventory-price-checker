@@ -8,6 +8,7 @@
     "dev:react": "vite",
     "dev:electron": "wait-on http://localhost:5173 && electron .",
     "build": "tsc && vite build",
+    "test:lis-skins": "node --test electron/services/lisSkins.test.js",
     "test:production": "node scripts/verify-production-build.mjs",
     "preview": "vite preview",
     "electron:build": "npm run build && electron-builder"

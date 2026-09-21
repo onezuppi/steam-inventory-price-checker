@@ -139,6 +139,12 @@ export const useCollection = () => {
     loadItems(selectedAccountId);
   }, [selectedAccountId, loadItems]);
 
+  useEffect(() => {
+    if (progress?.stage === "finished") {
+      loadItems(selectedAccountId);
+    }
+  }, [progress?.stage, selectedAccountId, loadItems]);
+
   const filteredStats = useMemo(() => {
     return stats.filter((row) => {
       if (filters.status === "ok" && !row.ok) return false;
