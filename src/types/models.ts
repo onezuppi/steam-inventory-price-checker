@@ -66,3 +66,10 @@ export interface ItemRow {
   marketUrl?: string;
   marketCount?: number | null;
 }
+
+export interface HistoryEntry {
+  ts: string;
+  total: number;
+  items: number;
+  accounts: Record<string, number>;
+}

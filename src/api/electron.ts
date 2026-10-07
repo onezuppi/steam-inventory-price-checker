@@ -1,6 +1,6 @@
-import type { AccountEntry, AccountStats, ItemRow, ProgressFrame, SummaryPayload } from "../types/models";
+import type { AccountEntry, AccountStats, HistoryEntry, ItemRow, ProgressFrame, SummaryPayload } from "../types/models";
 
-export type { AccountEntry, AccountStats, ItemRow, ProgressFrame, SummaryPayload };
+export type { AccountEntry, AccountStats, HistoryEntry, ItemRow, ProgressFrame, SummaryPayload };
 
 const electronAPI = window.electronAPI;
 
@@ -18,6 +18,10 @@ export const startCollection = async (targetIds?: string[]): Promise<void> => {
 
 export const getStats = async (): Promise<{ rows: AccountStats[]; summary: SummaryPayload }> => {
   return electronAPI.getStats();
+};
+
+export const getHistory = async (): Promise<HistoryEntry[]> => {
+  return electronAPI.getHistory();
 };
 
 export const getAccountItems = async (id: string): Promise<ItemRow[]> => {

@@ -9,7 +9,12 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <MantineProvider
       withGlobalStyles
       withNormalizeCSS
-      theme={{ colorScheme: "dark", fontFamily: "Inter, system-ui" }}
+      theme={{
+        colorScheme: "dark",
+        fontFamily: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
+        primaryColor: "gray",
+        defaultRadius: 4,
+      }}
     >
         <App />
     </MantineProvider>

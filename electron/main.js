@@ -62,6 +62,7 @@ ipcMain.handle("start-collection", async (_, targetIds) => {
 });
 
 ipcMain.handle("get-stats", () => collector.getStats());
+ipcMain.handle("get-history", () => collector.getHistory());
 
 ipcMain.handle("get-account-items", (_, accountId) => collector.getAccountItems(accountId));
 ipcMain.handle("refresh-account-profiles", (_, ids) => collector.refreshAccountProfiles(ids));

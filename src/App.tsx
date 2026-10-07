@@ -1,30 +1,19 @@
-import {
-  ActionIcon,
-  Avatar,
-  Badge,
-  Box,
-  Button,
-  Card,
-  Container,
-  Divider,
-  Grid,
-  Group,
-  Modal,
-  Progress,
-  ScrollArea,
-  Stack,
-  Table,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Avatar, Modal, Stack, Text, TextInput } from "@mantine/core";
 import React, { useMemo, useState } from "react";
+import HistoryChart from "./components/HistoryChart";
 import { useCollection } from "./hooks/useCollection";
-import type { AccountStats, ItemRow } from "./types/models";
+import type { AccountStats, HistoryEntry, ItemRow } from "./types/models";
 
 type SortKey = "name" | "amount" | "price" | "lisPrice" | "pricePercentOfSteam" | "total" | "lisTotal" | "accounts";
 type RecommendationSortKey = "name" | "amount" | "lisPrice" | "pricePercentOfSteam" | "lisTotal";
 type SortDirection = "asc" | "desc";
+type Range = "7d" | "30d" | "all";
+
+const RANGES: { id: Range; label: string; days: number }[] = [
+  { id: "7d", label: "7d", days: 7 },
+  { id: "30d", label: "30d", days: 30 },
+  { id: "all", label: "All", days: Infinity },
+];
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -32,18 +21,21 @@ const currency = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-const percent = new Intl.NumberFormat("en-US", {
-  style: "percent",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
+const signedCurrency = (value: number) => `${value > 0 ? "+" : value < 0 ? "-" : ""}${currency.format(Math.abs(value))}`;
+
+const signedPercent = (value: number) => `${value > 0 ? "+" : value < 0 ? "-" : ""}${Math.abs(value).toFixed(2)}%`;
+
+const dateTime = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
 });
 
-const formatPercent = (value: number) => {
-  if (!Number.isFinite(value)) {
-    return "0.00%";
-  }
-  return percent.format(value / 100);
-};
+const toneOf = (value: number) => (value > 0 ? "gain" : value < 0 ? "loss" : "flat");
+
+const pointValue = (entry: HistoryEntry, scope: string): number | undefined =>
+  scope === "all" ? entry.total : entry.accounts[scope];
 
 const App = () => {
   const {
@@ -54,6 +46,7 @@ const App = () => {
     selectedAccountId,
     setSelectedAccountId,
     items,
+    history,
     triggerCollection,
     isCollecting,
     stats,
@@ -72,14 +65,10 @@ const App = () => {
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [recommendationSortKey, setRecommendationSortKey] = useState<RecommendationSortKey>("lisTotal");
   const [recommendationSortDirection, setRecommendationSortDirection] = useState<SortDirection>("desc");
+  const [range, setRange] = useState<Range>("all");
 
-  const statsById = useMemo(() => {
-    return new Map(stats.map((row) => [row.id64, row]));
-  }, [stats]);
-
-  const accountsById = useMemo(() => {
-    return new Map(accounts.map((account) => [account.id64, account]));
-  }, [accounts]);
+  const statsById = useMemo(() => new Map(stats.map((row) => [row.id64, row])), [stats]);
+  const accountsById = useMemo(() => new Map(accounts.map((account) => [account.id64, account])), [accounts]);
 
   const selectedAccount = useMemo<AccountStats | null>(() => {
     if (selectedAccountId === "all") {
@@ -87,6 +76,9 @@ const App = () => {
     }
     return statsById.get(selectedAccountId) || null;
   }, [selectedAccountId, statsById]);
+
+  const scopeTitle =
+    selectedAccountId === "all" ? "All accounts" : accountsById.get(selectedAccountId)?.nickname || selectedAccountId;
 
   const activeScanTitle = useMemo(() => {
     if (!activeScanTargetId) {
@@ -98,39 +90,58 @@ const App = () => {
     return accounts.find((account) => account.id64 === activeScanTargetId)?.nickname || activeScanTargetId;
   }, [activeScanTargetId, accounts]);
 
+  // History for the selected scope: one point per scan that knew this account.
+  const scopeHistory = useMemo(() => {
+    return history
+      .map((entry) => ({ ts: entry.ts, value: pointValue(entry, selectedAccountId), items: entry.items }))
+      .filter((point): point is { ts: string; value: number; items: number } => point.value !== undefined);
+  }, [history, selectedAccountId]);
+
+  const visibleHistory = useMemo(() => {
+    const days = RANGES.find((entry) => entry.id === range)?.days ?? Infinity;
+    if (!Number.isFinite(days)) {
+      return scopeHistory;
+    }
+    const cutoff = Date.now() - days * 86_400_000;
+    const inRange = scopeHistory.filter((point) => new Date(point.ts).getTime() >= cutoff);
+    // A single point draws nothing; keep the last scan before the window so the line has a start.
+    return inRange.length >= 2 ? inRange : scopeHistory.slice(-2);
+  }, [scopeHistory, range]);
+
+  const hasLiveScan = Boolean(summary.lastUpdated);
+  const lastPoint = scopeHistory[scopeHistory.length - 1];
+  const previousPoint = scopeHistory[scopeHistory.length - 2];
+
+  const headline = useMemo(() => {
+    const live = selectedAccount ? selectedAccount.total_value_usd : summary.totalValue;
+    const value = hasLiveScan || !lastPoint ? live : lastPoint.value;
+    const assets = selectedAccount
+      ? selectedAccount.assets_count
+      : hasLiveScan || !lastPoint
+        ? summary.totalItems
+        : lastPoint.items;
+    const delta = lastPoint && previousPoint ? lastPoint.value - previousPoint.value : null;
+    const deltaPercent = delta !== null && previousPoint.value > 0 ? (delta / previousPoint.value) * 100 : null;
+    return { value, assets, delta, deltaPercent };
+  }, [selectedAccount, summary, hasLiveScan, lastPoint, previousPoint]);
+
+  const lastScanAt = lastPoint?.ts || summary.lastUpdated;
+
   const sortedItems = useMemo(() => {
     const prepared = [...items];
     prepared.sort((a, b) => {
-      if (sortKey === "name") {
-        return a.name.localeCompare(b.name);
-      }
-      if (sortKey === "amount") {
-        return a.amount - b.amount;
-      }
-      if (sortKey === "price") {
-        return a.price - b.price;
-      }
-      if (sortKey === "lisPrice") {
-        return a.lisPrice - b.lisPrice;
-      }
-      if (sortKey === "pricePercentOfSteam") {
-        const aPercent = a.pricePercentOfSteam ?? -1;
-        const bPercent = b.pricePercentOfSteam ?? -1;
-        return aPercent - bPercent;
-      }
-      if (sortKey === "accounts") {
-        return a.accountCount - b.accountCount;
-      }
-      if (sortKey === "lisTotal") {
-        return a.lisTotal - b.lisTotal;
-      }
+      if (sortKey === "name") return a.name.localeCompare(b.name);
+      if (sortKey === "amount") return a.amount - b.amount;
+      if (sortKey === "price") return a.price - b.price;
+      if (sortKey === "lisPrice") return a.lisPrice - b.lisPrice;
+      if (sortKey === "pricePercentOfSteam") return (a.pricePercentOfSteam ?? -1) - (b.pricePercentOfSteam ?? -1);
+      if (sortKey === "accounts") return a.accountCount - b.accountCount;
+      if (sortKey === "lisTotal") return a.lisTotal - b.lisTotal;
       return a.total - b.total;
     });
-
     if (sortDirection === "desc") {
       prepared.reverse();
     }
-
     return prepared;
   }, [items, sortDirection, sortKey]);
 
@@ -141,15 +152,9 @@ const App = () => {
       .slice(0, 5);
 
     candidates.sort((a, b) => {
-      if (recommendationSortKey === "name") {
-        return a.name.localeCompare(b.name);
-      }
-      if (recommendationSortKey === "amount") {
-        return a.amount - b.amount;
-      }
-      if (recommendationSortKey === "lisPrice") {
-        return a.lisPrice - b.lisPrice;
-      }
+      if (recommendationSortKey === "name") return a.name.localeCompare(b.name);
+      if (recommendationSortKey === "amount") return a.amount - b.amount;
+      if (recommendationSortKey === "lisPrice") return a.lisPrice - b.lisPrice;
       if (recommendationSortKey === "pricePercentOfSteam") {
         return (a.pricePercentOfSteam ?? -1) - (b.pricePercentOfSteam ?? -1);
       }
@@ -159,13 +164,20 @@ const App = () => {
     if (recommendationSortDirection === "desc") {
       candidates.reverse();
     }
-
     return candidates;
   }, [items, recommendationSortDirection, recommendationSortKey]);
 
-  const lisPricedItemsCount = useMemo(() => {
-    return items.filter((item) => item.lisPrice > 0).length;
-  }, [items]);
+  const lisPricedItemsCount = useMemo(() => items.filter((item) => item.lisPrice > 0).length, [items]);
+
+  const scanRows = useMemo(() => {
+    return scopeHistory
+      .map((point, index) => {
+        const before = scopeHistory[index - 1];
+        return { ...point, delta: before ? point.value - before.value : null };
+      })
+      .reverse()
+      .slice(0, 30);
+  }, [scopeHistory]);
 
   const formatSource = (item: ItemRow) => {
     if (item.lisPrice > 0) {
@@ -173,22 +185,6 @@ const App = () => {
     }
     return item.priceSource || "Unknown";
   };
-
-  const totals = useMemo(() => {
-    if (selectedAccount) {
-      return {
-        value: selectedAccount.total_value_usd,
-        changePercent: selectedAccount.change_percent,
-        assets: selectedAccount.assets_count,
-      };
-    }
-
-    return {
-      value: summary.totalValue,
-      changePercent: summary.changePercent,
-      assets: summary.totalItems,
-    };
-  }, [selectedAccount, summary]);
 
   const createAccount = async () => {
     const nickname = newNickname.trim();
@@ -241,366 +237,334 @@ const App = () => {
     setRecommendationSortDirection(key === "name" ? "asc" : "desc");
   };
 
-  const renderSortLabel = (
+  const sortHeader = (
     label: string,
-    key: SortKey | RecommendationSortKey,
-    activeKey: SortKey | RecommendationSortKey = sortKey,
-    activeDirection: SortDirection = sortDirection
-  ) => {
-    if (activeKey !== key) {
-      return label;
-    }
-    return `${label} ${activeDirection === "asc" ? "^" : "v"}`;
-  };
+    key: string,
+    activeKey: string,
+    direction: SortDirection,
+    onClick: () => void,
+    numeric = true
+  ) => (
+    <th
+      className={numeric ? "num" : undefined}
+      aria-sort={activeKey === key ? (direction === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button type="button" className="sort" data-dir={activeKey === key ? direction : undefined} onClick={onClick}>
+        {label}
+      </button>
+    </th>
+  );
+
+  const progressPercent =
+    progress?.stage === "inventory"
+      ? ((progress.completedAccounts || 0) / Math.max(progress.totalAccounts || 1, 1)) * 100
+      : progress?.stage === "pricing"
+        ? ((progress.processedItems || 0) / Math.max(progress.totalItems || 1, 1)) * 100
+        : progress?.stage === "finished"
+          ? 100
+          : 0;
 
   const renderAccountRow = (id: string, title: string, row?: AccountStats) => {
     const isActive = selectedAccountId === id;
-    const value = row ? currency.format(row.total_value_usd) : currency.format(summary.totalValue);
     const accountProfile = accountsById.get(id);
     const avatar = row?.avatar_url || accountProfile?.avatar_url || undefined;
-    const avatarLabel = id === "all" ? "A" : (title || "?").slice(0, 1).toUpperCase();
     const queueOrder = scanOrderByAccountId[id];
 
+    // Unscanned since launch: show the last saved value instead of $0.
+    const saved = history.length ? pointValue(history[history.length - 1], id) : undefined;
+    const liveValue = id === "all" ? summary.totalValue : row?.total_value_usd;
+    const value = row?.ok || (id === "all" && hasLiveScan) ? liveValue : (saved ?? liveValue ?? 0);
+
     return (
-      <div
-        key={id}
-        className={`account-row ${isActive ? "account-row-active" : ""}`}
-        onClick={() => setSelectedAccountId(id)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setSelectedAccountId(id);
-          }
-        }}
-      >
-        <Group position="apart" noWrap>
-          <Group spacing="sm" noWrap>
-            <Box className="avatar-wrap">
-              <Avatar radius="xl" src={avatar} size={36}>
-                {avatarLabel}
-              </Avatar>
-              {queueOrder ? (
-                <Badge size="xs" color={queueOrder === 1 ? "teal" : "indigo"} className="avatar-queue-badge">
-                  {queueOrder}
-                </Badge>
-              ) : null}
-            </Box>
-            <Box>
-              <Text className="account-title">{title}</Text>
-              {row?.steam_name || accountProfile?.steam_name ? (
-                <Text size="xs" color="dimmed">
-                  {row?.steam_name || accountProfile?.steam_name}
-                </Text>
-              ) : null}
-            </Box>
-          </Group>
-          <Stack spacing={2} align="flex-end">
-            <Text className="account-value">{value}</Text>
+      <li key={id}>
+        <div
+          className="account"
+          data-active={isActive || undefined}
+          onClick={() => setSelectedAccountId(id)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setSelectedAccountId(id);
+            }
+          }}
+        >
+          {id === "all" ? (
+            <span className="account-all" aria-hidden="true" />
+          ) : (
+            <Avatar radius={3} src={avatar} size={28}>
+              {(title || "?").slice(0, 1).toUpperCase()}
+            </Avatar>
+          )}
+          <span className="account-name">
+            <span className="account-title">{title}</span>
+            <span className="account-sub">
+              {queueOrder
+                ? queueOrder === 1
+                  ? "scanning"
+                  : `queued #${queueOrder}`
+                : row?.steam_name || accountProfile?.steam_name || ""}
+            </span>
+          </span>
+          <span className="account-end">
+            <span className="account-value">{currency.format(value || 0)}</span>
             {id !== "all" ? (
-              <Button
-                size="xs"
-                compact
-                variant="subtle"
+              <button
+                type="button"
+                className="scan-link"
+                disabled={activeScanTargetId === id}
                 onClick={(event) => {
                   event.stopPropagation();
                   triggerCollection(id);
                 }}
-                loading={activeScanTargetId === id}
               >
-                Scan
-              </Button>
+                {activeScanTargetId === id ? "Scanning" : "Scan"}
+              </button>
             ) : null}
-          </Stack>
-        </Group>
-      </div>
+          </span>
+        </div>
+      </li>
     );
   };
 
   return (
-    <Container size={1500} py="xl" className="app-shell">
-      <Grid gutter="lg" className="layout-grid">
-        <Grid.Col lg={3} md={4} sm={12}>
-          <Card className="panel" p="md" radius="md">
-            <Group position="apart" mb="sm">
-              <Title order={4}>Accounts</Title>
-              <ActionIcon variant="light" onClick={() => setIsModalOpen(true)}>
-                +
-              </ActionIcon>
-            </Group>
-            <ScrollArea className="accounts-scroll" offsetScrollbars>
-              <Stack spacing="xs">
-                {renderAccountRow("all", "All accounts")}
-                {accounts.map((account) => renderAccountRow(account.id64, account.nickname, statsById.get(account.id64)))}
-              </Stack>
-            </ScrollArea>
-            <Divider my="md" />
-            <Stack spacing="xs">
-                <Button fullWidth onClick={() => triggerCollection(selectedAccountId)} loading={isCollecting}>
-                {selectedAccountId === "all" ? "Scan selected: all" : "Scan selected account"}
-              </Button>
-              <Button fullWidth variant="outline" onClick={() => triggerCollection("all")} disabled={isCollecting}>
-                Scan all accounts
-              </Button>
-            </Stack>
-          </Card>
-        </Grid.Col>
+    <div className="shell">
+      <aside className="rail">
+        <h1 className="brand">Inventory</h1>
+        <ul className="accounts">
+          {renderAccountRow("all", "All accounts")}
+          {accounts.map((account) => renderAccountRow(account.id64, account.nickname, statsById.get(account.id64)))}
+        </ul>
+        <div className="rail-actions">
+          <button
+            type="button"
+            className="btn primary"
+            disabled={isCollecting}
+            onClick={() => triggerCollection(selectedAccountId)}
+          >
+            {isCollecting ? `Scanning ${activeScanTitle}...` : `Scan ${selectedAccountId === "all" ? "all accounts" : scopeTitle}`}
+          </button>
+          {selectedAccountId !== "all" ? (
+            <button type="button" className="btn" disabled={isCollecting} onClick={() => triggerCollection("all")}>
+              Scan all accounts
+            </button>
+          ) : null}
+          <button type="button" className="btn ghost" onClick={() => setIsModalOpen(true)}>
+            Add account
+          </button>
+        </div>
+      </aside>
 
-        <Grid.Col lg={9} md={8} sm={12}>
-          <Stack spacing="lg">
-            <Grid>
-              <Grid.Col md={4} sm={12}>
-                <Card className="metric-card" p="lg" radius="md">
-                  <Text color="dimmed" className="metric-label">
-                    Steam value
-                  </Text>
-                  <Title order={2} className="metric-value">
-                    {currency.format(totals.value)}
-                  </Title>
-                </Card>
-              </Grid.Col>
-              <Grid.Col md={4} sm={12}>
-                <Card className="metric-card" p="lg" radius="md">
-                  <Text color="dimmed" className="metric-label">
-                    Change
-                  </Text>
-                  <Title order={2} className="metric-value">
-                    {formatPercent(totals.changePercent)}
-                  </Title>
-                </Card>
-              </Grid.Col>
-              <Grid.Col md={4} sm={12}>
-                <Card className="metric-card" p="lg" radius="md">
-                  <Text color="dimmed" className="metric-label">
-                    Items count
-                  </Text>
-                  <Title order={2} className="metric-value">
-                    {totals.assets.toLocaleString()}
-                  </Title>
-                </Card>
-              </Grid.Col>
-            </Grid>
+      <main className="main">
+        <div className="progress" aria-hidden="true" data-active={isCollecting || undefined}>
+          <span style={{ transform: `scaleX(${progressPercent / 100})` }} />
+        </div>
 
-            <Card className="recommendation-card" p="lg" radius="md">
-              <Group position="apart" align="flex-start" mb="sm">
-                <Box>
-                  <Title order={3}>Best candidates to sell on LIS-SKINS</Title>
-                  <Text color="dimmed" size="sm">
-                    Steam remains the main valuation. LIS-SKINS columns compare the possible sale price and payout.
-                  </Text>
-                </Box>
-                <Badge color={lisPricedItemsCount ? "teal" : "orange"}>
-                  {items.length ? `${lisPricedItemsCount}/${items.length} matched` : "No scan yet"}
-                </Badge>
-              </Group>
+        <header className="hero">
+          <div className="hero-top">
+            <h2>{scopeTitle}</h2>
+            <p className="status">
+              {isCollecting
+                ? progress?.message || "Scanning"
+                : lastScanAt
+                  ? `Last scan ${dateTime.format(new Date(lastScanAt))}`
+                  : "Not scanned yet"}
+            </p>
+          </div>
+          <div className="hero-figure">
+            <span className="big">{currency.format(headline.value)}</span>
+            {headline.delta !== null ? (
+              <span className="delta" data-tone={toneOf(headline.delta)}>
+                {signedCurrency(headline.delta)}
+                {headline.deltaPercent !== null ? ` (${signedPercent(headline.deltaPercent)})` : ""}
+                <span className="delta-note"> since previous scan</span>
+              </span>
+            ) : (
+              <span className="delta-note">First scan saved. Change shows up after the next one.</span>
+            )}
+          </div>
+          <p className="facts">
+            {headline.assets.toLocaleString()} items
+            {lisPricedItemsCount ? ` · ${lisPricedItemsCount} of ${items.length} types priced on LIS-SKINS` : ""}
+            {scopeHistory.length ? ` · ${scopeHistory.length} scans saved` : ""}
+          </p>
 
-              {topSellItems.length ? (
-                <Table striped highlightOnHover verticalSpacing="xs">
-                  <thead>
-                    <tr>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("name")}>
-                          {renderSortLabel("Item", "name", recommendationSortKey, recommendationSortDirection)}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("amount")}>
-                          {renderSortLabel("Amount", "amount", recommendationSortKey, recommendationSortDirection)}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("lisPrice")}>
-                          {renderSortLabel("LIS price", "lisPrice", recommendationSortKey, recommendationSortDirection)}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("pricePercentOfSteam")}>
-                          {renderSortLabel(
-                            "LIS price / Steam price %",
-                            "pricePercentOfSteam",
-                            recommendationSortKey,
-                            recommendationSortDirection
-                          )}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onRecommendationSort("lisTotal")}>
-                          {renderSortLabel("LIS payout", "lisTotal", recommendationSortKey, recommendationSortDirection)}
-                        </button>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {topSellItems.map((item) => (
-                      <tr key={`recommendation-${item.name}`}>
-                        <td>
-                          <Text weight={600}>{item.name}</Text>
-                          <Text size="xs" color="dimmed">
-                            {formatSource(item)}
-                            {item.marketCount !== null && item.marketCount !== undefined ? ` | ${item.marketCount} listed` : ""}
-                          </Text>
-                        </td>
-                        <td>{item.amount}</td>
-                        <td>
-                          <Text>{currency.format(item.lisPrice)}</Text>
-                          <Text size="xs" color="dimmed">
-                            Steam: {currency.format(item.steamPrice)}
-                          </Text>
-                        </td>
-                        <td>{item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(2)}%`}</td>
-                        <td>
-                          <Text weight={700} color="teal">
-                            {currency.format(item.lisTotal)}
-                          </Text>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              ) : (
-                <Text color="dimmed">
-                  Scan an account to load the current LIS-SKINS price list and get a ranked sell recommendation.
-                </Text>
-              )}
-            </Card>
+          {progress?.errors?.length ? (
+            <ul className="errors">
+              {progress.errors.map((error, index) => (
+                <li key={`${error}-${index}`}>{error}</li>
+              ))}
+            </ul>
+          ) : null}
+        </header>
 
-            <Card className="panel" p="lg" radius="md">
-              <Group position="apart" align="flex-start" mb="sm">
-                <Box>
-                  <Title order={3}>{selectedAccount ? selectedAccount.nickname : "All accounts - skins"}</Title>
-                  <Text color="dimmed" size="sm">
-                    {progress?.message || "Ready to scan"}
-                  </Text>
-                  {activeScanTitle ? (
-                    <Text color="dimmed" size="xs">
-                      Active scan: {activeScanTitle}
-                    </Text>
-                  ) : null}
-                </Box>
-                <Badge color={progress?.stage === "error" ? "red" : "cyan"}>{progress?.stage || "idle"}</Badge>
-              </Group>
+        <section className="block" aria-labelledby="history-title">
+          <div className="block-head">
+            <h3 id="history-title">Value over time</h3>
+            <div className="seg" role="group" aria-label="Chart range">
+              {RANGES.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  data-active={range === entry.id || undefined}
+                  aria-pressed={range === entry.id}
+                  onClick={() => setRange(entry.id)}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {visibleHistory.length >= 2 ? (
+            <div className="chart">
+              <HistoryChart points={visibleHistory} />
+            </div>
+          ) : (
+            <p className="empty">
+              {visibleHistory.length === 1
+                ? "One scan saved. Run another to draw the line."
+                : "No scans saved for this account yet. Every scan from now on is recorded here."}
+            </p>
+          )}
+        </section>
 
-              <Progress
-                value={
-                  progress?.stage === "inventory"
-                    ? ((progress.completedAccounts || 0) / Math.max(progress.totalAccounts || 1, 1)) * 100
-                    : progress?.stage === "pricing"
-                      ? ((progress.processedItems || 0) / Math.max(progress.totalItems || 1, 1)) * 100
-                      : progress?.stage === "finished"
-                        ? 100
-                        : 0
-                }
-                size="lg"
-                radius="xl"
-                mb="md"
-              />
+        <section className="block" aria-labelledby="sell-title">
+          <div className="block-head">
+            <h3 id="sell-title">Sell on LIS-SKINS</h3>
+            <p className="block-note">Top 5 by payout. Steam stays the valuation; LIS shows what a sale would bring.</p>
+          </div>
+          {topSellItems.length ? (
+            <table className="grid">
+              <thead>
+                <tr>
+                  {sortHeader("Item", "name", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("name"), false)}
+                  {sortHeader("Qty", "amount", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("amount"))}
+                  {sortHeader("LIS price", "lisPrice", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("lisPrice"))}
+                  {sortHeader("vs Steam", "pricePercentOfSteam", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("pricePercentOfSteam"))}
+                  {sortHeader("Payout", "lisTotal", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("lisTotal"))}
+                </tr>
+              </thead>
+              <tbody>
+                {topSellItems.map((item) => (
+                  <tr key={`recommendation-${item.name}`}>
+                    <td>
+                      <span className="cell-main">{item.name}</span>
+                      <span className="cell-sub">
+                        {formatSource(item)}
+                        {item.marketCount !== null && item.marketCount !== undefined ? ` · ${item.marketCount} listed` : ""}
+                      </span>
+                    </td>
+                    <td className="num">{item.amount}</td>
+                    <td className="num">
+                      {currency.format(item.lisPrice)}
+                      <span className="cell-sub">Steam {currency.format(item.steamPrice)}</span>
+                    </td>
+                    <td className="num">
+                      {item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(1)}%`}
+                    </td>
+                    <td className="num strong">{currency.format(item.lisTotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="empty">Scan an account to pull the LIS-SKINS price list and rank what to sell.</p>
+          )}
+        </section>
 
-              {progress?.errors?.length ? (
-                <Stack spacing={4} mb="md">
-                  {progress.errors.map((error, index) => (
-                    <Text key={`${error}-${index}`} size="sm" color="red">
-                      {error}
-                    </Text>
-                  ))}
-                </Stack>
-              ) : null}
-
-              <ScrollArea className="items-scroll" offsetScrollbars>
-                <Table striped highlightOnHover verticalSpacing="sm">
-                  <thead>
-                    <tr>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("name")}>
-                          {renderSortLabel("Item", "name")}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("amount")}>
-                          {renderSortLabel("Amount", "amount")}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("price")}>
-                          {renderSortLabel("Steam price", "price")}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("lisPrice")}>
-                          {renderSortLabel("LIS price", "lisPrice")}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("pricePercentOfSteam")}>
-                          {renderSortLabel("LIS price / Steam price %", "pricePercentOfSteam")}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("total")}>
-                          {renderSortLabel("Steam total", "total")}
-                        </button>
-                      </th>
-                      <th>
-                        <button className="header-sort" type="button" onClick={() => onSort("lisTotal")}>
-                          {renderSortLabel("LIS total", "lisTotal")}
-                        </button>
-                      </th>
+        <section className="block" aria-labelledby="items-title">
+          <div className="block-head">
+            <h3 id="items-title">Items</h3>
+            <p className="block-note">{sortedItems.length ? `${sortedItems.length} types` : ""}</p>
+          </div>
+          {sortedItems.length ? (
+            <div className="table-scroll">
+              <table className="grid">
+                <thead>
+                  <tr>
+                    {sortHeader("Item", "name", sortKey, sortDirection, () => onSort("name"), false)}
+                    {sortHeader("Qty", "amount", sortKey, sortDirection, () => onSort("amount"))}
+                    {sortHeader("Steam", "price", sortKey, sortDirection, () => onSort("price"))}
+                    {sortHeader("LIS", "lisPrice", sortKey, sortDirection, () => onSort("lisPrice"))}
+                    {sortHeader("LIS / Steam", "pricePercentOfSteam", sortKey, sortDirection, () => onSort("pricePercentOfSteam"))}
+                    {sortHeader("Steam total", "total", sortKey, sortDirection, () => onSort("total"))}
+                    {sortHeader("LIS total", "lisTotal", sortKey, sortDirection, () => onSort("lisTotal"))}
+                    {selectedAccountId === "all"
+                      ? sortHeader("Accounts", "accounts", sortKey, sortDirection, () => onSort("accounts"))
+                      : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedItems.map((item: ItemRow) => (
+                    <tr key={item.name}>
+                      <td>
+                        <span className="cell-main">{item.name}</span>
+                        <span className="cell-sub" data-tone={item.lisPrice > 0 ? "gain" : undefined}>
+                          {formatSource(item)}
+                        </span>
+                      </td>
+                      <td className="num">{item.amount}</td>
+                      <td className="num">{currency.format(item.price)}</td>
+                      <td className="num">{item.lisPrice > 0 ? currency.format(item.lisPrice) : "-"}</td>
+                      <td className="num">
+                        {item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(1)}%`}
+                      </td>
+                      <td className="num">{currency.format(item.total)}</td>
+                      <td className="num">{item.lisTotal > 0 ? currency.format(item.lisTotal) : "-"}</td>
                       {selectedAccountId === "all" ? (
-                        <th>
-                          <button className="header-sort" type="button" onClick={() => onSort("accounts")}>
-                            {renderSortLabel("Accounts", "accounts")}
-                          </button>
-                        </th>
+                        <td className="num">
+                          {item.accountCount}
+                          <span className="cell-sub">
+                            {item.accounts.map((entry) => `${entry.nickname} x${entry.amount}`).join(", ")}
+                          </span>
+                        </td>
                       ) : null}
                     </tr>
-                  </thead>
-                  <tbody>
-                    {sortedItems.map((item: ItemRow) => (
-                      <tr key={item.name}>
-                        <td>
-                          <Text weight={600}>{item.name}</Text>
-                          <Text size="xs" color={item.lisPrice > 0 ? "teal" : "dimmed"}>
-                            {formatSource(item)}
-                          </Text>
-                        </td>
-                        <td>{item.amount}</td>
-                        <td>
-                          <Text>{currency.format(item.price)}</Text>
-                        </td>
-                        <td>
-                          <Text>{item.lisPrice > 0 ? currency.format(item.lisPrice) : "-"}</Text>
-                          <Text size="xs" color="dimmed">
-                            {item.lisPrice > 0 ? formatSource(item) : "Not listed"}
-                          </Text>
-                        </td>
-                        <td>{item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(2)}%`}</td>
-                        <td>{currency.format(item.total)}</td>
-                        <td>{item.lisTotal > 0 ? currency.format(item.lisTotal) : "-"}</td>
-                        {selectedAccountId === "all" ? (
-                          <td>
-                            <Text weight={600}>{item.accountCount}</Text>
-                            <Text size="xs" color="dimmed">
-                              {item.accounts.map((entry) => `${entry.nickname} x${entry.amount}`).join(", ")}
-                            </Text>
-                          </td>
-                        ) : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </ScrollArea>
-              {sortedItems.length === 0 ? <Text color="dimmed">No data yet. Start scanning.</Text> : null}
-            </Card>
-          </Stack>
-        </Grid.Col>
-      </Grid>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="empty">No items yet. Run a scan.</p>
+          )}
+        </section>
 
-      <Modal
-        opened={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Add account"
-        centered
-      >
+        <section className="block" aria-labelledby="scans-title">
+          <div className="block-head">
+            <h3 id="scans-title">Scan history</h3>
+            <p className="block-note">Latest {scanRows.length}</p>
+          </div>
+          {scanRows.length ? (
+            <table className="grid">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th className="num">Value</th>
+                  <th className="num">Change</th>
+                  {selectedAccountId === "all" ? <th className="num">Items</th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {scanRows.map((row) => (
+                  <tr key={row.ts}>
+                    <td>{dateTime.format(new Date(row.ts))}</td>
+                    <td className="num">{currency.format(row.value)}</td>
+                    <td className="num" data-tone={row.delta === null ? undefined : toneOf(row.delta)}>
+                      {row.delta === null ? "-" : signedCurrency(row.delta)}
+                    </td>
+                    {selectedAccountId === "all" ? <td className="num">{row.items.toLocaleString()}</td> : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="empty">History starts with your next scan.</p>
+          )}
+        </section>
+      </main>
+
+      <Modal opened={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add account" centered>
         <Stack>
           <TextInput
             label="Nickname"
@@ -615,12 +579,12 @@ const App = () => {
             onChange={(event) => setNewId64(event.currentTarget.value)}
           />
           {saveError ? <Text color="red">{saveError}</Text> : null}
-          <Button onClick={createAccount} loading={isSaving}>
-            Save
-          </Button>
+          <button type="button" className="btn primary" onClick={createAccount} disabled={isSaving}>
+            {isSaving ? "Saving..." : "Save"}
+          </button>
         </Stack>
       </Modal>
-    </Container>
+    </div>
   );
 };
 

@@ -4,6 +4,7 @@ import {
   AccountStats,
   getAccountItems,
   getAccounts,
+  getHistory,
   getStats,
   onProgress,
   ProgressFrame,
@@ -11,7 +12,7 @@ import {
   saveAccounts as saveAccountsCmd,
   startCollection,
 } from "../api/electron";
-import type { ItemRow } from "../types/models";
+import type { HistoryEntry, ItemRow } from "../types/models";
 
 export type StatusFilter = "all" | "ok" | "error";
 
@@ -47,6 +48,7 @@ export const useCollection = () => {
   const [filters, setFilters] = useState<Filters>({ status: "all", minValue: 0, search: "" });
   const [selectedAccountId, setSelectedAccountId] = useState<string>("all");
   const [items, setItems] = useState<ItemRow[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [isCollecting, setIsCollecting] = useState(false);
   const [scanQueue, setScanQueue] = useState<string[]>([]);
   const [activeScanTargetId, setActiveScanTargetId] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export const useCollection = () => {
     const payload = await getStats();
     setStats(payload.rows || []);
     setSummary(payload.summary || EMPTY_SUMMARY);
+    setHistory(await getHistory());
   }, []);
 
   const loadItems = useCallback(
@@ -248,6 +251,7 @@ export const useCollection = () => {
     selectedAccountId,
     setSelectedAccountId,
     items,
+    history,
     triggerCollection,
     refreshStats,
     isCollecting,

@@ -3,6 +3,7 @@ const { getAccounts, updateAccountProfiles } = require("./services/accounts");
 const cache = require("./services/cache");
 const { fetchInventory, fetchMarketPrice, fetchProfileSummary } = require("./services/steam");
 const lisSkins = require("./services/lisSkins");
+const history = require("./services/history");
 
 const emitter = new EventEmitter();
 
@@ -96,7 +97,11 @@ async function startCollection(targetIds) {
   }
 
   const previousStatsById = new Map(lastStats.map((row) => [row.id64, row]));
-  const previousTotalValue = lastStats.reduce((acc, row) => acc + (row.ok ? row.total_value_usd : 0), 0);
+  // After an app restart nothing is in memory: fall back to the last saved scan so "change" is real.
+  const lastSaved = (await history.getAll()).slice(-1)[0];
+  const previousTotalValue = lastStats.length
+    ? lastStats.reduce((acc, row) => acc + (row.ok ? row.total_value_usd : 0), 0)
+    : lastSaved?.total || 0;
 
   progressState = {
     stage: "inventory",
@@ -314,7 +319,7 @@ async function startCollection(targetIds) {
         total += price * (count || 0);
       }
 
-      const previousValue = previousRow?.total_value_usd || 0;
+      const previousValue = previousRow?.total_value_usd || lastSaved?.accounts?.[account.id64] || 0;
       const changePercent =
         previousValue > 0 ? ((total - previousValue) / previousValue) * 100 : total > 0 ? 100 : 0;
 
@@ -336,6 +341,7 @@ async function startCollection(targetIds) {
 
     lastStats = nextRows;
     lastSummary = buildSummary(nextRows, previousTotalValue);
+    await history.append(nextRows).catch((error) => errors.push(`history: ${error.message}`));
 
     progressState = {
       stage: "finished",
@@ -525,4 +531,4 @@ async function refreshAccountProfiles(targetIds) {
   return saved;
 }
 
-module.exports = { startCollection, getStats, getAccountItems, onProgress, isRunning, refreshAccountProfiles };
+module.exports = { startCollection, getStats, getHistory: history.getAll, getAccountItems, onProgress, isRunning, refreshAccountProfiles };
