@@ -40,7 +40,9 @@ async function fetchJson(url, { inventoryRequest = false } = {}) {
       clearTimeout(timeout);
       if (inventoryRequest && [400, 403, 404].includes(response.status)) {
         const body = await response.text();
-        throw new Error(`Inventory HTTP ${response.status}: ${body}`);
+        const err = new Error(`Inventory HTTP ${response.status}: ${body}`);
+        err.fatal = true;
+        throw err;
       }
       if (response.status === 429) {
         lastError = new Error("rate limited");
@@ -66,7 +68,7 @@ async function fetchJson(url, { inventoryRequest = false } = {}) {
       } else {
         lastError = error;
       }
-      if (attempt >= MAX_RETRIES) {
+      if (error.fatal || attempt >= MAX_RETRIES) {
         throw lastError;
       }
       await new Promise((resolve) => setTimeout(resolve, 500 * attempt));

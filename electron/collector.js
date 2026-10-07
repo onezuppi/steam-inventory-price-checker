@@ -78,18 +78,26 @@ async function startCollection(targetIds) {
     throw new Error("collection already running");
   }
 
-  const accounts = await getAccounts();
-  const selectedSet = Array.isArray(targetIds) && targetIds.length ? new Set(targetIds.map(String)) : null;
-  const targetAccounts = selectedSet ? accounts.filter((account) => selectedSet.has(account.id64)) : accounts;
-
-  if (!targetAccounts.length) {
-    throw new Error("no accounts selected for collection");
+  running = true;
+  let accounts;
+  let targetAccounts;
+  try {
+    accounts = await getAccounts();
+    const selectedSet = Array.isArray(targetIds) && targetIds.length ? new Set(targetIds.map(String)) : null;
+    targetAccounts = selectedSet ? accounts.filter((account) => selectedSet.has(account.id64)) : accounts;
+    if (!targetAccounts.length) {
+      throw new Error("no accounts selected for collection");
+    }
+  } catch (error) {
+    running = false;
+    progressState = { ...progressState, stage: "error", message: error.message, errors: [error.message] };
+    emitProgress();
+    throw error;
   }
 
   const previousStatsById = new Map(lastStats.map((row) => [row.id64, row]));
   const previousTotalValue = lastStats.reduce((acc, row) => acc + (row.ok ? row.total_value_usd : 0), 0);
 
-  running = true;
   progressState = {
     stage: "inventory",
     message: "Collecting inventories",
@@ -162,7 +170,7 @@ async function startCollection(targetIds) {
       emitProgress();
     }
 
-    const { cached, stale, missing } = await cache.getMany(uniqueItems);
+    const { cached, stale, staleEntries, missing } = await cache.getMany(uniqueItems);
     const steamPriceMap = { ...lastSteamPriceMap, ...cached };
     const priceMap = { ...lastPriceMap, ...cached };
     const lisPriceMap = { ...lastLisPriceMap };
@@ -173,6 +181,19 @@ async function startCollection(targetIds) {
         ...(priceDetails[name] || {}),
         steamPriceUpdatedAt: null,
         steamPriceStale: false,
+      };
+    });
+
+    // Expired Steam prices stay as a fallback if the refresh below fails.
+    Object.entries(staleEntries).forEach(([name, entry]) => {
+      if (!(steamPriceMap[name] > 0)) {
+        steamPriceMap[name] = entry.price;
+        priceMap[name] = entry.price;
+      }
+      priceDetails[name] = {
+        ...(priceDetails[name] || {}),
+        steamPriceUpdatedAt: new Date(entry.updatedAt * 1000).toISOString(),
+        steamPriceStale: true,
       };
     });
 
@@ -214,25 +235,27 @@ async function startCollection(targetIds) {
     for (const name of toResolve) {
       try {
         const { price, rawLowest, rawMedian, source } = await fetchMarketPrice(name);
-        steamPriceMap[name] = price;
-        priceMap[name] = price;
-        await cache.upsert(name, price, source, rawLowest, rawMedian);
-        priceDetails[name] = {
-          ...(priceDetails[name] || {}),
-          source: "Steam Market",
-          ...(lisPrices.has(name)
-            ? {
-                source: "LIS-SKINS",
-                steamPriceUpdatedAt: new Date().toISOString(),
-                steamPriceStale: false,
-              }
-            : {
-                updatedAt: new Date().toISOString(),
-                stale: false,
-                url: "",
-                count: null,
-              }),
-        };
+        if (price > 0) {
+          steamPriceMap[name] = price;
+          priceMap[name] = price;
+          await cache.upsert(name, price, source, rawLowest, rawMedian);
+          priceDetails[name] = {
+            ...(priceDetails[name] || {}),
+            source: "Steam Market",
+            ...(lisPrices.has(name)
+              ? {
+                  source: "LIS-SKINS",
+                  steamPriceUpdatedAt: new Date().toISOString(),
+                  steamPriceStale: false,
+                }
+              : {
+                  updatedAt: new Date().toISOString(),
+                  stale: false,
+                  url: "",
+                  count: null,
+                }),
+          };
+        }
       } catch (error) {
         errors.push(`price ${name}: ${error.message}`);
       }
@@ -256,10 +279,15 @@ async function startCollection(targetIds) {
     lastSteamPriceMap = steamPriceMap;
     lastPriceDetails = priceDetails;
 
+    const targetIdSet = new Set(targetAccounts.map((account) => account.id64));
     const nextRows = accounts.map((account) => {
       const profile = lastProfiles[account.id64] || {};
       const previousRow = previousStatsById.get(account.id64);
       const snapshot = lastInventory[account.id64];
+
+      if (previousRow && !targetIdSet.has(account.id64)) {
+        return previousRow;
+      }
 
       if (!snapshot) {
         const row = buildDefaultRow(account, profile);

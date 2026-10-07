@@ -31,6 +31,7 @@ async function getMany(names = []) {
   await ensureCache();
   const cached = {};
   const stale = [];
+  const staleEntries = {};
   const missing = [];
   const seen = new Set();
   for (const name of names) {
@@ -42,6 +43,9 @@ async function getMany(names = []) {
     }
     if (nowTs() - (record.updatedAt || 0) > PRICE_TTL_SECONDS) {
       stale.push(name);
+      if (record.price > 0) {
+        staleEntries[name] = { price: record.price, updatedAt: record.updatedAt || 0 };
+      }
       continue;
     }
     cached[name] = record.price;
@@ -51,7 +55,7 @@ async function getMany(names = []) {
       // keep other entries available for future use
     }
   }
-  return { cached, stale, missing };
+  return { cached, stale, staleEntries, missing };
 }
 
 async function persistCache() {

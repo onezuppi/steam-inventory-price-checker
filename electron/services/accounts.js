@@ -8,11 +8,16 @@ const ACCOUNTS_FILENAME = "accounts.json";
 
 function resolveAccountsDir() {
   if (app.isPackaged) {
-    // Installed app: keep accounts.json near the executable.
-    return path.dirname(app.getPath("exe"));
+    // Installed app: exe folder (e.g. Program Files) is often read-only, use per-user data dir.
+    return app.getPath("userData");
   }
   // Dev mode: keep accounts.json in the project root.
   return path.join(app.getAppPath());
+}
+
+// Old packaged builds kept accounts.json next to the executable.
+function legacyAccountsPath() {
+  return app.isPackaged ? path.join(path.dirname(app.getPath("exe")), ACCOUNTS_FILENAME) : null;
 }
 
 async function ensureAccountsFile() {
@@ -20,7 +25,10 @@ async function ensureAccountsFile() {
   await fs.mkdir(folder, { recursive: true });
   const target = path.join(folder, ACCOUNTS_FILENAME);
   if (!existsSync(target)) {
-    if (existsSync(DEFAULT_ACCOUNTS_PATH) && path.resolve(DEFAULT_ACCOUNTS_PATH) !== path.resolve(target)) {
+    const legacy = legacyAccountsPath();
+    if (legacy && existsSync(legacy)) {
+      await fs.copyFile(legacy, target);
+    } else if (existsSync(DEFAULT_ACCOUNTS_PATH) && path.resolve(DEFAULT_ACCOUNTS_PATH) !== path.resolve(target)) {
       await fs.copyFile(DEFAULT_ACCOUNTS_PATH, target);
     } else {
       await fs.writeFile(target, "[]", "utf-8");
@@ -41,15 +49,11 @@ function sanitize(account) {
 async function getAccounts() {
   const target = await ensureAccountsFile();
   const content = await fs.readFile(target, "utf-8");
-  try {
-    const parsed = JSON.parse(content);
-    if (!Array.isArray(parsed)) {
-      throw new Error("accounts file is invalid");
-    }
-    return parsed.map(sanitize).filter((entry) => entry.nickname && entry.id64);
-  } catch (error) {
-    return [];
+  const parsed = JSON.parse(content);
+  if (!Array.isArray(parsed)) {
+    throw new Error("accounts file is invalid");
   }
+  return parsed.map(sanitize).filter((entry) => entry.nickname && entry.id64);
 }
 
 async function saveAccounts(accounts) {
