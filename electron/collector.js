@@ -222,8 +222,8 @@ async function startCollection(targetIds) {
         priceDetails[name] = {
           ...(priceDetails[name] || {}),
           source: "Steam Market cache",
-          updatedAt: null,
-          stale: true,
+          updatedAt: staleEntries[name] ? new Date(staleEntries[name].updatedAt * 1000).toISOString() : null,
+          stale: Boolean(staleEntries[name]),
           url: "",
           count: null,
         };
