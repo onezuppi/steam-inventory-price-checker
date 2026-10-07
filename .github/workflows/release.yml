@@ -14,10 +14,24 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Changelog from commits
+        shell: bash
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range=${prev:+$prev..}${GITHUB_REF_NAME}
+          {
+            echo "## Changes${prev:+ since $prev}"
+            echo
+            git log "$range" --no-merges --pretty='- %s (%h)'
+          } > CHANGELOG.md
+          cat CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/')
       - run: npm ci
       - run: npm run build
       - run: npm run test:production
@@ -36,4 +50,4 @@ jobs:
             release/*.exe
             release/*.blockmap
             release/latest.yml
-          generate_release_notes: true
+          body_path: CHANGELOG.md
