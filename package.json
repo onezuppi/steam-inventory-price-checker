@@ -37,12 +37,19 @@
     "appId": "com.example.steaminventory",
     "files": [
       "dist/**/*",
-      "electron/**/*",
-      "accounts.json"
+      "electron/**/*"
     ],
     "extraResources": [],
     "directories": {
+      "output": "release",
       "buildResources": "build"
-    }
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "steam-inventory-price-checker-${version}-setup.${ext}"
+    },
+    "productName": "Steam Inventory Price Checker"
   }
 }

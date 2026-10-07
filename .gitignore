@@ -216,3 +216,4 @@ inventory_history.csv
 inventory_values.csv
 inventory_values.json
 src/**/*.js
+release/

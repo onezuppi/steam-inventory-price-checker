@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain } = require("electron");
 const accountsService = require("./services/accounts");
 const collector = require("./collector");
 
-const isDevelopment = process.env.NODE_ENV !== "production";
+const isDevelopment = !app.isPackaged;
 
 function createWindow() {
   const mainWindow = new BrowserWindow({

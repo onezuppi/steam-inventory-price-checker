@@ -5,7 +5,21 @@ import { useCollection } from "./hooks/useCollection";
 import type { AccountStats, HistoryEntry, ItemRow } from "./types/models";
 
 type SortKey = "name" | "amount" | "price" | "lisPrice" | "pricePercentOfSteam" | "total" | "lisTotal" | "accounts";
-type RecommendationSortKey = "name" | "amount" | "lisPrice" | "pricePercentOfSteam" | "lisTotal";
+type RecommendationSortKey = "name" | "amount" | "price" | "pricePercentOfSteam" | "steamTotal" | "payout";
+type Provider = "lis" | "steam";
+
+const PROVIDERS: { id: Provider; label: string }[] = [
+  { id: "lis", label: "LIS-SKINS" },
+  { id: "steam", label: "Steam" },
+];
+
+const readProvider = (): Provider => {
+  try {
+    return localStorage.getItem("price-provider") === "steam" ? "steam" : "lis";
+  } catch {
+    return "lis";
+  }
+};
 type SortDirection = "asc" | "desc";
 type Range = "7d" | "30d" | "all";
 
@@ -63,7 +77,8 @@ const App = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("total");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-  const [recommendationSortKey, setRecommendationSortKey] = useState<RecommendationSortKey>("lisTotal");
+  const [recommendationSortKey, setRecommendationSortKey] = useState<RecommendationSortKey>("payout");
+  const [provider, setProvider] = useState<Provider>(readProvider);
   const [recommendationSortDirection, setRecommendationSortDirection] = useState<SortDirection>("desc");
   const [range, setRange] = useState<Range>("all");
 
@@ -146,26 +161,41 @@ const App = () => {
   }, [items, sortDirection, sortKey]);
 
   const topSellItems = useMemo(() => {
+    const priceOf = (item: ItemRow) => (provider === "lis" ? item.lisPrice : item.steamPrice);
+    const payoutOf = (item: ItemRow) => (provider === "lis" ? item.lisTotal : item.total);
+
     const candidates = [...items]
-      .filter((item) => item.lisPrice > 0)
-      .sort((a, b) => b.lisTotal - a.lisTotal)
+      .filter((item) => priceOf(item) > 0)
+      .sort((a, b) => payoutOf(b) - payoutOf(a))
       .slice(0, 5);
 
     candidates.sort((a, b) => {
       if (recommendationSortKey === "name") return a.name.localeCompare(b.name);
       if (recommendationSortKey === "amount") return a.amount - b.amount;
-      if (recommendationSortKey === "lisPrice") return a.lisPrice - b.lisPrice;
+      if (recommendationSortKey === "price") return priceOf(a) - priceOf(b);
       if (recommendationSortKey === "pricePercentOfSteam") {
         return (a.pricePercentOfSteam ?? -1) - (b.pricePercentOfSteam ?? -1);
       }
-      return a.lisTotal - b.lisTotal;
+      if (recommendationSortKey === "steamTotal") return a.total - b.total;
+      return payoutOf(a) - payoutOf(b);
     });
 
     if (recommendationSortDirection === "desc") {
       candidates.reverse();
     }
     return candidates;
-  }, [items, recommendationSortDirection, recommendationSortKey]);
+  }, [items, provider, recommendationSortDirection, recommendationSortKey]);
+
+  const chooseProvider = (next: Provider) => {
+    setProvider(next);
+    setRecommendationSortKey("payout");
+    setRecommendationSortDirection("desc");
+    try {
+      localStorage.setItem("price-provider", next);
+    } catch {
+      // preference just won't persist
+    }
+  };
 
   const lisPricedItemsCount = useMemo(() => items.filter((item) => item.lisPrice > 0).length, [items]);
 
@@ -431,18 +461,40 @@ const App = () => {
 
         <section className="block" aria-labelledby="sell-title">
           <div className="block-head">
-            <h3 id="sell-title">Sell on LIS-SKINS</h3>
-            <p className="block-note">Top 5 by payout. Steam stays the valuation; LIS shows what a sale would bring.</p>
+            <h3 id="sell-title">{provider === "lis" ? "Sell on LIS-SKINS" : "Top items by Steam price"}</h3>
+            <div className="seg" role="group" aria-label="Price provider">
+              {PROVIDERS.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  data-active={provider === entry.id || undefined}
+                  aria-pressed={provider === entry.id}
+                  onClick={() => chooseProvider(entry.id)}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
           </div>
+          <p className="block-note sell-note">
+            {provider === "lis"
+              ? "Top 5 by LIS-SKINS payout. Steam total is the same stack valued at Steam Market price."
+              : "Top 5 by Steam Market value."}
+          </p>
           {topSellItems.length ? (
             <table className="grid">
               <thead>
                 <tr>
                   {sortHeader("Item", "name", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("name"), false)}
                   {sortHeader("Qty", "amount", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("amount"))}
-                  {sortHeader("LIS price", "lisPrice", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("lisPrice"))}
-                  {sortHeader("vs Steam", "pricePercentOfSteam", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("pricePercentOfSteam"))}
-                  {sortHeader("Payout", "lisTotal", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("lisTotal"))}
+                  {sortHeader(provider === "lis" ? "LIS price" : "Steam price", "price", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("price"))}
+                  {provider === "lis"
+                    ? sortHeader("vs Steam", "pricePercentOfSteam", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("pricePercentOfSteam"))
+                    : null}
+                  {provider === "lis"
+                    ? sortHeader("Steam total", "steamTotal", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("steamTotal"))
+                    : null}
+                  {sortHeader(provider === "lis" ? "LIS payout" : "Steam total", "payout", recommendationSortKey, recommendationSortDirection, () => onRecommendationSort("payout"))}
                 </tr>
               </thead>
               <tbody>
@@ -451,25 +503,32 @@ const App = () => {
                     <td>
                       <span className="cell-main">{item.name}</span>
                       <span className="cell-sub">
-                        {formatSource(item)}
-                        {item.marketCount !== null && item.marketCount !== undefined ? ` · ${item.marketCount} listed` : ""}
+                        {provider === "lis" ? formatSource(item) : item.priceSource || "Steam Market"}
+                        {provider === "lis" && item.marketCount !== null && item.marketCount !== undefined
+                          ? ` · ${item.marketCount} listed`
+                          : ""}
                       </span>
                     </td>
                     <td className="num">{item.amount}</td>
                     <td className="num">
-                      {currency.format(item.lisPrice)}
-                      <span className="cell-sub">Steam {currency.format(item.steamPrice)}</span>
+                      {currency.format(provider === "lis" ? item.lisPrice : item.steamPrice)}
+                      {provider === "lis" ? (
+                        <span className="cell-sub">Steam {currency.format(item.steamPrice)}</span>
+                      ) : null}
                     </td>
-                    <td className="num">
-                      {item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(1)}%`}
-                    </td>
-                    <td className="num strong">{currency.format(item.lisTotal)}</td>
+                    {provider === "lis" ? (
+                      <td className="num">
+                        {item.pricePercentOfSteam === null ? "-" : `${item.pricePercentOfSteam.toFixed(1)}%`}
+                      </td>
+                    ) : null}
+                    {provider === "lis" ? <td className="num">{currency.format(item.total)}</td> : null}
+                    <td className="num strong">{currency.format(provider === "lis" ? item.lisTotal : item.total)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
-            <p className="empty">Scan an account to pull the LIS-SKINS price list and rank what to sell.</p>
+            <p className="empty">Scan an account to pull prices and rank what to sell.</p>
           )}
         </section>
 
