@@ -1,0 +1,65 @@
+:root {
+  --bg: #141311;
+  --rail: #1a1916;
+  --line: #2b2924;
+  --line-strong: #3b3830;
+  --ink: #ebe7dc;
+  --dim: #8f8a7d;
+  --gain: #8fd19e;
+  --loss: #e58a7b;
+  --warn: #d9b25a;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+  color: var(--ink);
+  background-color: var(--bg);
+  font-family: var(--font);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html body {
+  margin: 0;
+  color: var(--ink);
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}

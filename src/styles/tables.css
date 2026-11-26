@@ -1,0 +1,112 @@
+/* ---------- tables ---------- */
+
+.table-scroll {
+  max-height: 560px;
+  overflow: auto;
+}
+
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.grid th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.grid td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.grid tbody tr:hover td {
+  background: rgba(235, 231, 220, 0.035);
+}
+
+.grid .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* cells are padded; pull the table out so the first column still lines up with the headings */
+.block > .grid,
+.table-scroll {
+  margin: 0 -14px;
+  width: calc(100% + 28px);
+}
+
+.table-scroll .grid {
+  width: 100%;
+}
+
+.grid .strong {
+  font-weight: 700;
+}
+
+.cell-main {
+  display: block;
+  font-weight: 600;
+}
+
+.cell-sub {
+  display: block;
+  max-width: 46ch;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+  white-space: normal;
+}
+
+.num .cell-sub {
+  margin-left: auto;
+}
+
+.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort:hover {
+  color: var(--ink);
+}
+
+.sort::after {
+  content: "";
+  display: inline-block;
+  margin-left: 6px;
+  border: 4px solid transparent;
+  vertical-align: middle;
+}
+
+.sort[data-dir="asc"] {
+  color: var(--ink);
+}
+
+.sort[data-dir="asc"]::after {
+  border-bottom: 5px solid currentColor;
+  border-top: 0;
+}
+
+.sort[data-dir="desc"] {
+  color: var(--ink);
+}
+
+.sort[data-dir="desc"]::after {
+  border-top: 5px solid currentColor;
+  border-bottom: 0;
+}

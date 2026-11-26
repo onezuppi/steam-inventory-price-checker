@@ -1,0 +1,72 @@
+.block {
+  padding-top: 28px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.block + .block {
+  margin-top: 32px;
+}
+
+.block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+
+.block-head h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.block-note {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.sell-note {
+  margin: -6px 0 12px;
+}
+
+.empty {
+  padding: 20px 0;
+  color: var(--dim);
+  max-width: 62ch;
+}
+
+.chart {
+  position: relative;
+  height: 240px;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.seg button {
+  min-width: 44px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.seg button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.seg button:hover {
+  color: var(--ink);
+}
+
+.seg button[data-active] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}

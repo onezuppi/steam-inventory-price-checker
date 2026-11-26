@@ -1,0 +1,99 @@
+import { roundCents, sum } from "../../shared/money";
+import type { HistoryEntry, HistorySeries } from "../../shared/types";
+import type { Provider } from "./itemSort";
+
+export type Range = "7d" | "30d" | "all";
+
+export const RANGES: { id: Range; label: string; days: number }[] = [
+  { id: "7d", label: "7d", days: 7 },
+  { id: "30d", label: "30d", days: 30 },
+  { id: "all", label: "All", days: Infinity },
+];
+
+const DAY_MS = 86_400_000;
+const SCAN_ROWS_LIMIT = 30;
+
+export interface ScopePoint {
+  ts: string;
+  value: number;
+  items: number;
+  /** Which accounts the value is made of. */
+  coverage: string;
+  covered: number;
+  /** How many accounts the view asks about. */
+  listed: number;
+  /** Written by an earlier version: whether it was complete is unknown. */
+  legacy: boolean;
+  /** Date of the oldest unlisted price in the value, or null when it is not approximate. */
+  approxSince: string | null;
+}
+
+/** Only confirmed values of the same accounts can be compared. */
+export const comparable = (a: ScopePoint, b: ScopePoint): boolean =>
+  !a.legacy && !b.legacy && a.coverage === b.coverage;
+
+/**
+ * "All accounts" covers the accounts listed now, so deleting one does not look like a loss.
+ * A point may cover only some of them; it says which, and null means none.
+ */
+const seriesPoint = (series: HistorySeries, wanted: string[]) => {
+  const ids = wanted.filter((id) => Object.hasOwn(series.accounts, id)).sort();
+  return ids.length
+    ? {
+        value: roundCents(sum(ids.map((id) => series.accounts[id]))),
+        coverage: ids.join(","),
+        covered: ids.length,
+        listed: wanted.length,
+      }
+    : null;
+};
+
+/** One point per recorded scan that has a value for this scope at this provider's prices. */
+export const scopeHistory = (
+  history: HistoryEntry[],
+  scope: string,
+  provider: Provider,
+  listed: string[],
+): ScopePoint[] =>
+  history.flatMap((entry) => {
+    const series = provider === "lis" ? entry.lis : entry;
+    const point = series ? seriesPoint(series, scope === "all" ? listed : [scope]) : null;
+    if (!point) {
+      return [];
+    }
+    const approximate = provider === "steam" ? (entry.approx ?? {}) : {};
+    const dates = point.coverage.split(",").flatMap((id) => (Object.hasOwn(approximate, id) ? [approximate[id]] : []));
+    const approxSince = dates.sort()[0] ?? null;
+    return [{ ts: entry.ts, items: entry.items, legacy: !entry.v, approxSince, ...point }];
+  });
+
+export const emptyHistoryText = (provider: Provider) =>
+  provider === "lis"
+    ? {
+        chart: "No LIS-SKINS history for this view yet. Scans saved by earlier versions hold only Steam values.",
+        table: "No LIS-SKINS scans saved for this view yet.",
+      }
+    : {
+        chart: "No scans saved for this account yet. Every scan from now on is recorded here.",
+        table: "History starts with your next scan.",
+      };
+
+export const visibleHistory = (points: ScopePoint[], range: Range, now: number): ScopePoint[] => {
+  const days = RANGES.find((entry) => entry.id === range)?.days ?? Infinity;
+  if (!Number.isFinite(days)) {
+    return points;
+  }
+  const inRange = points.filter((point) => new Date(point.ts).getTime() >= now - days * DAY_MS);
+  // A single point draws nothing; keep the last scan before the window so the line has a start.
+  return inRange.length >= 2 ? inRange : points.slice(-2);
+};
+
+/** Newest first, each with its change from the scan before. */
+export const scanRows = (points: ScopePoint[]) =>
+  points
+    .map((point, index) => {
+      const before = points[index - 1];
+      return { ...point, delta: before && comparable(before, point) ? point.value - before.value : null };
+    })
+    .reverse()
+    .slice(0, SCAN_ROWS_LIMIT);

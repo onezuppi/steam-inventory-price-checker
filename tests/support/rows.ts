@@ -1,0 +1,47 @@
+import type { AccountStats, ItemRow } from "../../shared/types";
+import { IDS } from "./fakeSteam";
+
+export const makeRow = (patch: Partial<AccountStats> = {}): AccountStats => ({
+  nickname: "acc1",
+  steam_name: "steam",
+  avatar_url: "",
+  id64: IDS[0],
+  ok: true,
+  error: null,
+  scanned_at: "t",
+  complete: true,
+  pending_types: 0,
+  total_value_usd: 100,
+  previous_total_value_usd: 0,
+  change_percent: 0,
+  assets_count: 3,
+  item_types: 1,
+  missing_prices: 0,
+  lis: null,
+  lis_stale: false,
+  stale_since: null,
+  legacy: false,
+  ...patch,
+});
+
+export const makeItem = (patch: Partial<ItemRow> = {}): ItemRow => ({
+  name: "Item",
+  steamAmount: 1,
+  lisAmount: 1,
+  steamPrice: 1,
+  lisPrice: 1,
+  priceVaries: false,
+  lisPriceVaries: false,
+  pricePercentOfSteam: null,
+  total: 1,
+  lisTotal: 1,
+  accounts: [],
+  priceUpdatedAt: null,
+  priceStale: false,
+  priceApproximate: false,
+  steamPriceAt: null,
+  lisStale: false,
+  marketUrl: "",
+  marketCount: null,
+  ...patch,
+});

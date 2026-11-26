@@ -33,8 +33,10 @@ jobs:
           cat CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/')
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: npm run test:production
+      - run: npm run test:electron
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
