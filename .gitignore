@@ -218,3 +218,8 @@ inventory_values.json
 src/**/*.js
 release/
 CHANGELOG.md
+
+# Steam accounts are personal data and must never be committed
+accounts.json
+accounts.json.*
+*.before-upgrade.bak
