@@ -21,11 +21,13 @@ export const isMissingFileError = (error: unknown): boolean =>
 
 const BYTE_ORDER_MARK = /^\uFEFF/;
 
-// The name depends on the content, so reading the same damaged file twice makes one backup.
-// Backups are written atomically: one that exists is complete and is not written again.
+// The name depends on the content, so reading the same file twice makes one backup, and other
+// content gets another. Backups are written atomically: one that exists is complete.
+const backupName = (file: string, kind: string, content: Buffer) =>
+  `${file}.${kind}-${createHash("sha1").update(content).digest("hex").slice(0, 8)}.bak`;
+
 const backUp = async (file: string, content: Buffer): Promise<string> => {
-  const hash = createHash("sha1").update(content).digest("hex").slice(0, 8);
-  const backupPath = `${file}.corrupt-${hash}.bak`;
+  const backupPath = backupName(file, "corrupt", content);
   await writeOnce(backupPath, content);
   return backupPath;
 };
@@ -70,7 +72,7 @@ export const readJsonFile = async <T>(
     return { status: "corrupt", backupPath: await backUp(file, content), reason };
   }
   const backupPath = decoded.lossy ? await backUp(file, content) : null;
-  const upgradeCopy = `${file}.before-upgrade.bak`;
+  const upgradeCopy = backupName(file, "before-upgrade", content);
   const upgradeBackupPath = decoded.upgrade && (await writeOnce(upgradeCopy, content)) ? upgradeCopy : null;
   const { value, problem, blocked } = decoded;
   return { status: "ok", value, backupPath, problem, blocked, upgradeBackupPath };

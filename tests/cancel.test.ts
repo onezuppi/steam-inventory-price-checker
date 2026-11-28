@@ -64,7 +64,8 @@ test("B: a first scan cancelled mid-pricing is stored as incomplete, with no Ste
   await scan;
 
   const row = await rowOf(app, IDS[0]);
-  assert.deepEqual([row.complete, row.ok, row.error, row.pending_types], [false, false, null, 0]);
+  assert.deepEqual([row.complete, row.ok, row.pending_types], [false, false, 0]);
+  assert.match(row.error ?? "", /cancelled before every price was loaded/);
   assert.deepEqual(await app.getHistory(), []);
 });
 

@@ -3,7 +3,6 @@ import test from "node:test";
 import { buildRows, failedRow } from "../electron/domain/rows";
 import { buildHistoryEntry, buildSummary } from "../electron/domain/totals";
 import { valueAccount } from "../electron/domain/valueAccount";
-import { percentChange } from "../shared/money";
 import type { HistoryEntry } from "../shared/types";
 import { IDS } from "./support/fakeSteam";
 import { ACCOUNTS } from "./support/harness";
@@ -30,7 +29,6 @@ test("an account value is rounded to cents and counts unpriced types", () => {
   const [scanned] = scanFirst();
   assert.equal(scanned.total_value_usd, 0.3);
   assert.equal(scanned.missing_prices, 1);
-  assert.equal(scanned.change_percent, 100);
 });
 
 test("summary separates successful, failed and never scanned accounts", () => {
@@ -61,12 +59,4 @@ test("rows fall back to the latest history point that knows the account", () => 
   const [first, second] = buildRows(ACCOUNTS, {}, history);
   assert.deepEqual([first.total_value_usd, first.scanned_at, first.assets_count], [7, "a", null]);
   assert.equal(second.scanned_at, null);
-});
-
-test("percent change", () => {
-  assert.equal(percentChange(100, 150), 50);
-  assert.equal(percentChange(100, 75), -25);
-  assert.equal(percentChange(3, 4), 33.33);
-  assert.equal(percentChange(0, 5), 100);
-  assert.equal(percentChange(0, 0), 0);
 });

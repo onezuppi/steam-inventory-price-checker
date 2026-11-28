@@ -2,7 +2,7 @@ import type { AccountStats } from "../../shared/types";
 
 /**
  * A complete observation, priced currently, produced by this version and not contradicted by a
- * later attempt that failed. A new value is compared only with such a one. Anything else is null.
+ * later attempt that failed. Anything else is null.
  */
 export const confirmedSteam = (row: AccountStats): number | null =>
   row.scanned_at !== null && row.ok && row.complete && !row.stale_since && !row.legacy

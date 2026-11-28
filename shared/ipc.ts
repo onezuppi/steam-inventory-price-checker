@@ -1,4 +1,4 @@
-import type { AccountEntry, AccountInput, HistoryEntry, ItemRow, ProgressFrame, StatsPayload } from "./types";
+import type { AccountEntry, AccountInput, HistoryEntry, ProgressFrame, Snapshot, UpdateState } from "./types";
 
 /** Request/response channels: channel name -> handler signature. */
 export interface IpcInvokeMap {
@@ -8,17 +8,20 @@ export interface IpcInvokeMap {
   "delete-account": (id64: string) => Promise<AccountEntry[]>;
   "start-collection": (targetIds?: string[]) => Promise<void>;
   "cancel-collection": () => Promise<void>;
-  "get-stats": () => Promise<StatsPayload>;
+  "get-snapshot": () => Promise<Snapshot>;
   "get-history": () => Promise<HistoryEntry[]>;
-  "get-account-items": (accountId: string) => Promise<ItemRow[]>;
   "get-notices": () => Promise<string[]>;
   /** Resolves to true when some profile changed. */
   "refresh-account-profiles": (ids?: string[]) => Promise<boolean>;
+  "get-update-state": () => Promise<UpdateState>;
+  "download-update": () => Promise<void>;
+  "install-update": () => Promise<void>;
 }
 
 export type IpcChannel = keyof IpcInvokeMap;
 
 export type ProgressChannel = "collection-progress";
+export type UpdateChannel = "update-state";
 
 /** The surface the preload script exposes as `window.electronAPI`. */
 export interface ElectronAPI {
@@ -28,10 +31,13 @@ export interface ElectronAPI {
   deleteAccount: IpcInvokeMap["delete-account"];
   startCollection: IpcInvokeMap["start-collection"];
   cancelCollection: IpcInvokeMap["cancel-collection"];
-  getStats: IpcInvokeMap["get-stats"];
+  getSnapshot: IpcInvokeMap["get-snapshot"];
   getHistory: IpcInvokeMap["get-history"];
-  getAccountItems: IpcInvokeMap["get-account-items"];
   getNotices: IpcInvokeMap["get-notices"];
   refreshAccountProfiles: IpcInvokeMap["refresh-account-profiles"];
+  getUpdateState: IpcInvokeMap["get-update-state"];
+  downloadUpdate: IpcInvokeMap["download-update"];
+  installUpdate: IpcInvokeMap["install-update"];
   onProgress(callback: (frame: ProgressFrame) => void): () => void;
+  onUpdateState(callback: (state: UpdateState) => void): () => void;
 }

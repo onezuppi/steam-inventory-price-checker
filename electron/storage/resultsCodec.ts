@@ -1,4 +1,4 @@
-import type { HistoryEntry } from "../../shared/types";
+import type { AccountStats, HistoryEntry } from "../../shared/types";
 import type { LisQuote, ScanResults, SteamQuote } from "../domain/results";
 import { Decoded, decodeMap, isDateText, isFiniteNumber, isRecord } from "./decode";
 import { decodeHistory } from "./historyStore";
@@ -19,6 +19,15 @@ const isLisQuote = (value: unknown): value is LisQuote =>
   isText(value.url) &&
   (value.count === null || isFiniteNumber(value.count));
 
+/** Drops the two fields that are written only for version 0.2.0. */
+const withoutUnusedFields = (rows: Record<string, AccountStats>) =>
+  Object.fromEntries(
+    Object.entries(rows).map(([id64, row]) => {
+      const { previous_total_value_usd, change_percent, ...used } = row as AccountStats & Record<string, unknown>;
+      return [id64, used as AccountStats];
+    }),
+  );
+
 const decodeUnrecorded = (raw: unknown): Decoded<HistoryEntry[]> => decodeHistory(raw ?? []);
 
 export const decodeResults = (raw: unknown): Decoded<ScanResults> => {
@@ -37,7 +46,7 @@ export const decodeResults = (raw: unknown): Decoded<ScanResults> => {
     value: {
       version: 1,
       lastUpdated: raw.lastUpdated as string,
-      rows: rows.value,
+      rows: withoutUnusedFields(rows.value),
       valuations: valuations.value,
       unrecorded: unrecorded.value,
       steamPrices: steamPrices.value,

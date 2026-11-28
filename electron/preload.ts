@@ -1,9 +1,18 @@
 // A sandboxed preload cannot load local modules: only type imports are allowed here.
 import { contextBridge, ipcRenderer, IpcRendererEvent } from "electron";
-import type { ElectronAPI, IpcChannel, IpcInvokeMap, ProgressChannel } from "../shared/ipc";
-import type { ProgressFrame } from "../shared/types";
+import type { ElectronAPI, IpcChannel, IpcInvokeMap, ProgressChannel, UpdateChannel } from "../shared/ipc";
+import type { ProgressFrame, UpdateState } from "../shared/types";
 
 const PROGRESS_CHANNEL: ProgressChannel = "collection-progress";
+const UPDATE_CHANNEL: UpdateChannel = "update-state";
+
+const subscribe =
+  <T>(channel: string) =>
+  (callback: (payload: T) => void) => {
+    const listener = (_event: IpcRendererEvent, payload: T) => callback(payload);
+    ipcRenderer.on(channel, listener);
+    return () => void ipcRenderer.removeListener(channel, listener);
+  };
 
 const invoker =
   <C extends IpcChannel>(channel: C) =>
@@ -17,16 +26,15 @@ const api: ElectronAPI = {
   deleteAccount: invoker("delete-account"),
   startCollection: invoker("start-collection"),
   cancelCollection: invoker("cancel-collection"),
-  getStats: invoker("get-stats"),
+  getSnapshot: invoker("get-snapshot"),
   getHistory: invoker("get-history"),
-  getAccountItems: invoker("get-account-items"),
   getNotices: invoker("get-notices"),
   refreshAccountProfiles: invoker("refresh-account-profiles"),
-  onProgress(callback) {
-    const listener = (_event: IpcRendererEvent, frame: ProgressFrame) => callback(frame);
-    ipcRenderer.on(PROGRESS_CHANNEL, listener);
-    return () => void ipcRenderer.removeListener(PROGRESS_CHANNEL, listener);
-  },
+  getUpdateState: invoker("get-update-state"),
+  downloadUpdate: invoker("download-update"),
+  installUpdate: invoker("install-update"),
+  onProgress: subscribe<ProgressFrame>(PROGRESS_CHANNEL),
+  onUpdateState: subscribe<UpdateState>(UPDATE_CHANNEL),
 };
 
 contextBridge.exposeInMainWorld("electronAPI", api);

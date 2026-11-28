@@ -1,4 +1,3 @@
-import { percentChange } from "../../shared/money";
 import type { AccountStats, LisValue } from "../../shared/types";
 import { confirmedLis, confirmedSteam } from "./confirmed";
 import { approxSince, linesTotal, priceLines, staleSince, unpricedTypes } from "./lines";
@@ -55,12 +54,10 @@ const lisPart = (input: ValuationInput) => {
 };
 
 const steamPart = (input: ValuationInput, complete: boolean) => {
-  const { previous, snapshot, prices, scannedAt } = input;
+  const { snapshot, prices, scannedAt } = input;
   const lines = priceLines(snapshot, prices.steamPrices);
   const total = linesTotal(lines);
   const stale_since = staleSince(lines, scannedAt);
-  const baseline = confirmedSteam(previous) ?? 0;
-  const comparable = complete && !stale_since && (previous.scanned_at === null || confirmedSteam(previous) !== null);
   const row = {
     scanned_at: scannedAt,
     complete,
@@ -68,8 +65,6 @@ const steamPart = (input: ValuationInput, complete: boolean) => {
     approx_since: approxSince(lines, scannedAt),
     legacy: false,
     total_value_usd: total,
-    previous_total_value_usd: baseline,
-    change_percent: comparable ? percentChange(baseline, total) : 0,
     missing_prices: unpricedTypes(lines),
   };
   return { row, lines };
@@ -83,6 +78,10 @@ const problemOf = ({ snapshot, unknownTypes }: ValuationInput): string | null =>
     ? `Steam prices are incomplete: ${unknownTypes} of ${snapshot.item_types} item types have no price`
     : null;
 };
+
+const cancelledProblem = ({ snapshot, unknownTypes }: ValuationInput) =>
+  `The scan was cancelled before every price was loaded: ${unknownTypes} of ${snapshot.item_types} item types ` +
+  "have no price";
 
 export const valueAccount = (input: ValuationInput): Valuation => {
   const { previous, snapshot, mode, scannedAt } = input;
@@ -108,8 +107,8 @@ export const valueAccount = (input: ValuationInput): Valuation => {
   if (mode === "cancelled" && keepPrevious) {
     row.ok = previous.ok;
     row.error = previous.error;
-  } else if (mode === "cancelled" && snapshot.incomplete) {
-    row.error = snapshot.incomplete;
+  } else if (mode === "cancelled" && !complete) {
+    row.error = snapshot.incomplete ?? cancelledProblem(input);
   }
   const saved = mode !== "provisional";
   return {

@@ -15,6 +15,10 @@ export interface ScanSession {
   targets: AccountEntry[];
   scannedAt: string;
   fetched: Map<string, AccountFetch>;
+  /** The account whose inventory is being read. Still set after a cancel that interrupted it. */
+  reading: string | null;
+  /** IDs listed anew since the scan began: what it learned belongs to the earlier listing. */
+  relisted: ReadonlySet<string>;
   priceStates: Map<string, PriceState>;
   /** Changes to lay over the saved prices. A null LIS quote means "not listed". */
   steamUpdates: Record<string, SteamQuote>;
@@ -26,10 +30,16 @@ export interface ScanSession {
   pricingDone: boolean;
 }
 
-export const createSession = (targets: AccountEntry[], scannedAt: string): ScanSession => ({
+export const createSession = (
+  targets: AccountEntry[],
+  scannedAt: string,
+  relisted: ReadonlySet<string> = new Set(),
+): ScanSession => ({
   targets,
   scannedAt,
   fetched: new Map(),
+  reading: null,
+  relisted,
   priceStates: new Map(),
   steamUpdates: {},
   lisUpdates: {},

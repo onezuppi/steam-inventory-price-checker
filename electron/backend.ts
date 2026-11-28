@@ -1,8 +1,9 @@
-import type { AccountEntry, HistoryEntry, ItemRow, ProgressFrame, StatsPayload } from "../shared/types";
+import type { AccountEntry, HistoryEntry, ItemRow, ProgressFrame, Snapshot, StatsPayload } from "../shared/types";
 import { createAccountOperations } from "./accountOperations";
 import { createCollector } from "./collection/collector";
 import { buildItemRows } from "./domain/items";
 import { buildRows } from "./domain/rows";
+import { breakdownGaps, itemsByScope } from "./domain/snapshot";
 import { buildSummary } from "./domain/totals";
 import { createLisSkins } from "./pricing/lisSkins";
 import type { AppEnv } from "./storage/accountsLocation";
@@ -22,6 +23,7 @@ export interface BackendOptions extends HttpDeps {
 
 export interface Backend extends ReturnType<typeof createAccountOperations> {
   getAccounts(): Promise<AccountEntry[]>;
+  getSnapshot(): Promise<Snapshot>;
   getStats(): Promise<StatsPayload>;
   getHistory(): Promise<HistoryEntry[]>;
   getAccountItems(accountId: string): Promise<ItemRow[]>;
@@ -79,13 +81,30 @@ export const createBackend = ({ env, ...deps }: BackendOptions): Backend => {
     return { ...collector.preview(saved, buildRows(listed, saved.rows, entries)), listed, entries };
   };
 
+  const statsOf = ({ rows, results: shown, entries }: Awaited<ReturnType<typeof currentView>>): StatsPayload => ({
+    rows,
+    summary: buildSummary(rows, shown.lastUpdated, entries),
+  });
+
   return {
-    ...createAccountOperations({ accounts, results, fetchProfile: (id) => fetchProfile(http, id) }),
+    ...createAccountOperations({
+      accounts,
+      results,
+      notices,
+      fetchProfile: (id) => fetchProfile(http, id),
+      onListing: collector.relist,
+    }),
     getAccounts: accounts.list,
-    async getStats() {
-      const { rows, results: shown, entries } = await currentView();
-      return { rows, summary: buildSummary(rows, shown.lastUpdated, entries) };
+    async getSnapshot() {
+      const view = await currentView();
+      return {
+        accounts: view.listed,
+        stats: statsOf(view),
+        items: itemsByScope(view.listed, view.results),
+        withoutBreakdown: breakdownGaps(view.rows, view.results.valuations),
+      };
     },
+    getStats: async () => statsOf(await currentView()),
     async getHistory() {
       await recoverHistory();
       return history.getAll();

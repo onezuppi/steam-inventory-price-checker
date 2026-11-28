@@ -7,11 +7,11 @@ import HistorySection from "./components/HistorySection";
 import ItemsSection from "./components/ItemsSection";
 import ScanHistorySection from "./components/ScanHistorySection";
 import SellSection from "./components/SellSection";
-import { useAccountItems } from "./hooks/useAccountItems";
 import { useAppData } from "./hooks/useAppData";
 import { useProfileRefresh } from "./hooks/useProfileRefresh";
 import { useProvider } from "./hooks/useProvider";
 import { useScanQueue } from "./hooks/useScanQueue";
+import { breakdownNotes } from "./lib/breakdown";
 import { buildHeadline, lastScanAt } from "./lib/headline";
 import { emptyHistoryText, scopeHistory } from "./lib/historyView";
 import { itemsOf } from "./lib/itemSort";
@@ -22,27 +22,30 @@ import { valuationNotes } from "./lib/valuation";
 const App = () => {
   const { data, refresh } = useAppData();
   const scan = useScanQueue(refresh);
-  useProfileRefresh(data.accounts, refresh);
+  const { accounts, stats, withoutBreakdown } = data.snapshot;
+  const { rows, summary } = stats;
+  useProfileRefresh(accounts, refresh);
   const [provider, chooseProvider] = useProvider();
   const [selectedId, setSelectedId] = useState("all");
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const items = useAccountItems(selectedId, data.version);
+  const items = useMemo(() => data.snapshot.items[selectedId] ?? [], [data.snapshot, selectedId]);
 
   const isAll = selectedId === "all";
-  const listedIds = useMemo(() => data.accounts.map((account) => account.id64), [data.accounts]);
+  const listedIds = useMemo(() => accounts.map((account) => account.id64), [accounts]);
   const points = useMemo(
     () => scopeHistory(data.history, selectedId, provider, listedIds),
     [data.history, selectedId, provider, listedIds],
   );
-  const scopeRows = isAll ? data.rows : data.rows.filter((row) => row.id64 === selectedId);
+  const scopeRows = isAll ? rows : rows.filter((row) => row.id64 === selectedId);
+  const gaps = breakdownNotes(withoutBreakdown[provider], scopeRows);
   const scopeTitle = isAll
     ? "All accounts"
-    : (data.accounts.find((account) => account.id64 === selectedId)?.nickname ?? selectedId);
+    : (accounts.find((account) => account.id64 === selectedId)?.nickname ?? selectedId);
   const shownItems = useMemo(() => itemsOf(items, provider), [items, provider]);
   const lisItems = itemsOf(items, "lis");
   const lisPriced = lisItems.filter((item) => item.lisPrice > 0).length;
-  const emptyText = emptyHistoryText(provider, data.history.length > 0);
+  const emptyText = emptyHistoryText(provider, data.history.length > 0, isAll);
 
   const onAdded = async (id64: string) => {
     await refresh();
@@ -60,8 +63,8 @@ const App = () => {
   return (
     <div className="shell">
       <AccountRail
-        accounts={data.accounts}
-        rows={data.rows}
+        accounts={accounts}
+        rows={rows}
         provider={provider}
         selectedId={selectedId}
         scopeTitle={scopeTitle}
@@ -80,38 +83,44 @@ const App = () => {
           title={scopeTitle}
           status={{
             scanningMessage: scan.isCollecting ? scan.progress?.message || "Scanning" : null,
-            lastScanAt: lastScanAt(isAll, scopeRows, data.summary.lastUpdated),
+            lastScanAt: lastScanAt(isAll, scopeRows, summary.lastUpdated),
           }}
           provider={provider}
           headline={buildHeadline({
             isAll,
             rows: scopeRows,
-            totalItems: data.summary.totalItems,
+            totalItems: summary.totalItems,
             points,
             provider,
           })}
           savedScans={points.length}
           itemTypes={{ total: lisItems.length, pricedOnLis: lisPriced }}
-          notes={valuationNotes(scopeRows, provider, lisItems.length - lisPriced)}
+          notes={[...valuationNotes(scopeRows, provider, lisItems.length - lisPriced), ...gaps]}
           messages={headerMessages({
             notices: data.notices,
             loadError: data.loadError,
             scanError: scan.startError,
             progressErrors: scan.progress?.errors ?? [],
-            rows: data.rows,
+            rows,
             scope: selectedId,
           })}
         />
 
         <HistorySection points={points} emptyText={emptyText.chart} />
         <SellSection items={items} provider={provider} onChooseProvider={chooseProvider} />
-        <ItemsSection key={provider} items={shownItems} provider={provider} showAccounts={isAll} />
+        <ItemsSection
+          key={provider}
+          items={shownItems}
+          provider={provider}
+          showAccounts={isAll}
+          emptyText={gaps[0] ?? "No items yet. Run a scan."}
+        />
         <ScanHistorySection points={points} showItems={isAll} emptyText={emptyText.table} />
       </main>
 
       <AddAccountModal opened={isAdding} onClose={() => setIsAdding(false)} onAdded={onAdded} />
       <EditAccountModal
-        account={data.accounts.find((account) => account.id64 === editingId) ?? null}
+        account={accounts.find((account) => account.id64 === editingId) ?? null}
         onClose={() => setEditingId(null)}
         onChanged={onAccountChanged}
       />

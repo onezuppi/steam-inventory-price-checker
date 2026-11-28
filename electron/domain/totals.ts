@@ -35,7 +35,10 @@ export const buildSummary = (rows: AccountStats[], lastUpdated: string, history:
  * not touched whose recent observation still stands. `total` exists only when that is every
  * listed account, so an account that cannot be valued never blocks recording the others.
  */
-const buildSeries = (rows: AccountStats[], valueOf: (row: AccountStats) => number | null): HistorySeries => {
+const buildSeries = (
+  rows: AccountStats[],
+  valueOf: (row: AccountStats) => number | null,
+): HistorySeries => {
   const values = rows.flatMap((row) => {
     const value = valueOf(row);
     return value === null ? [] : [[row.id64, value] as const];
@@ -65,13 +68,15 @@ export const buildHistoryEntry = (
   items: number,
   ts: string,
   recorded: Recorded,
+  /** An account whose reading was cut off: its saved value must not stand for this scan. */
+  interrupted: string | null = null,
 ): HistoryEntry | null => {
   if (!recorded.steam && !recorded.lis) {
     return null;
   }
   const steam = recorded.steam
-    ? buildSeries(rows, (row) => steamForPoint(row, ts))
+    ? buildSeries(rows, (row) => (row.id64 === interrupted ? null : steamForPoint(row, ts)))
     : { total: null, accounts: {} };
-  const lis = recorded.lis ? { lis: buildSeries(rows, (row) => lisForPoint(row, ts)) } : {};
+  const lis = recorded.lis ? { lis: buildSeries(rows, (row) => (row.id64 === interrupted ? null : lisForPoint(row, ts))) } : {};
   return { v: 2, ts, items, ...steam, ...approximations(rows, steam.accounts), ...lis };
 };

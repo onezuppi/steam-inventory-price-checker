@@ -26,7 +26,9 @@ const problemSubtitle = (row: AccountStats): Subtitle | null => {
     : row.scanned_at
       ? "Showing the last known value."
       : "";
-  const reason = row.error ? `Last scan failed: ${row.error}.` : "Not every price was loaded.";
+  // A lower bound already says what happened. A kept value needs to say that the scan failed.
+  const failure = partial ? `${row.error}.` : `Last scan failed: ${row.error}.`;
+  const reason = row.error ? failure : "Not every price was loaded.";
   return { text: partial ? "Incomplete" : "Scan failed", failed: true, title: `${reason} ${kept}`.trim() };
 };
 

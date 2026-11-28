@@ -37,8 +37,9 @@ const ScanHistorySection = ({ points, showItems, emptyText }: ScanHistorySection
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.ts}>
+            {rows.map((row, index) => (
+              // Two scans may carry one clock time.
+              <tr key={`${row.ts}-${index}`}>
                 <td>
                   {dateTime.format(new Date(row.ts))}
                   {coverageNote(row) ? <span className="cell-sub">{coverageNote(row)}</span> : null}

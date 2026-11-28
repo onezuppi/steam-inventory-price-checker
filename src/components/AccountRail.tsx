@@ -5,6 +5,7 @@ import { accountSubtitle } from "../lib/messages";
 import { formatAmount, rowAmount, scopeAmount } from "../lib/valuation";
 import AccountRow, { RowAction } from "./AccountRow";
 import RailActions from "./RailActions";
+import UpdateNotice from "./UpdateNotice";
 
 interface AccountRailProps {
   accounts: AccountEntry[];
@@ -68,6 +69,7 @@ const AccountRail = (props: AccountRailProps) => {
         onAddAccount={props.onAddAccount}
         onEditAccount={props.onEditAccount}
       />
+      <UpdateNotice scanBusy={scan.isCollecting || scan.queuedCount > 0} />
     </aside>
   );
 };

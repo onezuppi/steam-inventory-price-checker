@@ -18,10 +18,13 @@ export interface JsonStoreOptions<T> {
   empty: () => T;
   notices: Notices;
   indent?: number;
+  /** What is written for a value, when that is more than the value itself. */
+  encode?: (value: T) => unknown;
 }
 
 /** An app-owned JSON document, cached in memory and written atomically. */
-export const createJsonStore = <T>({ file, decode, empty, notices, indent }: JsonStoreOptions<T>): JsonStore<T> => {
+export const createJsonStore = <T>(options: JsonStoreOptions<T>): JsonStore<T> => {
+  const { file, decode, empty, notices, indent, encode = (value: T) => value } = options;
   const queue = createSerialQueue();
   let cached: Promise<T> | null = null;
 
@@ -59,7 +62,7 @@ export const createJsonStore = <T>({ file, decode, empty, notices, indent }: Jso
     queue(async () => {
       // Loading first guarantees a damaged file was backed up before it is replaced.
       const next = await change(await load());
-      await writeFileAtomic(file, JSON.stringify(next, null, indent));
+      await writeFileAtomic(file, JSON.stringify(encode(next), null, indent));
       // Only what is on disk is ever shown.
       cached = Promise.resolve(next);
       return next;

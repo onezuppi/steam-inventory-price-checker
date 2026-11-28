@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import type { HistoryEntry } from "../../shared/types";
 import type { ScanResults } from "../domain/results";
 import { buildRows, withProfile } from "../domain/rows";
 import { buildHistoryEntry, buildSummary } from "../domain/totals";
 import type { ScanMode } from "../domain/valueAccount";
 import type { AccountsStore, ProfileSummary } from "../storage/accountsStore";
-import type { HistoryStore } from "../storage/historyStore";
+import { HistoryStore, samePoint } from "../storage/historyStore";
 import type { ResultsStore } from "../storage/resultsStore";
 import { errorMessage, SteamAccountSource } from "./fetchAccounts";
 import { mergeResults } from "./mergeResults";
@@ -33,7 +34,7 @@ export class UnsavedScanError extends Error {
 }
 
 const unseen = (points: HistoryEntry[], history: HistoryEntry[]) =>
-  points.filter((point) => !history.some((entry) => entry.v === 2 && entry.ts === point.ts));
+  points.filter((point) => !history.some((entry) => samePoint(entry, point)));
 
 /**
  * Saves what the scan learned onto whatever is saved now, for the accounts that exist now.
@@ -55,8 +56,9 @@ export const commitScan = async (
       const rows = buildRows(await deps.accounts.list(), latest.rows, history);
       const merged = mergeResults(latest, rows, session, mode);
       const { totalItems } = buildSummary(merged.rows, session.scannedAt, history);
-      const entry = buildHistoryEntry(merged.rows, totalItems, session.scannedAt, merged.recorded);
-      return { ...merged.results, unrecorded: [...unseen(latest.unrecorded, history), ...(entry ? [entry] : [])] };
+      const entry = buildHistoryEntry(merged.rows, totalItems, session.scannedAt, merged.recorded, session.reading);
+      const added = entry ? [{ ...entry, id: randomUUID() }] : [];
+      return { ...merged.results, unrecorded: [...unseen(latest.unrecorded, history), ...added] };
     });
   } catch (error) {
     throw new UnsavedScanError(errorMessage(error));

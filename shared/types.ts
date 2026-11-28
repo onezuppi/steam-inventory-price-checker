@@ -51,8 +51,6 @@ export interface AccountStats {
   pending_types: number;
   /** Value at Steam Market prices. */
   total_value_usd: number;
-  previous_total_value_usd: number;
-  change_percent: number;
   /** null when unknown: the value comes from history written by an older version. */
   assets_count: number | null;
   item_types: number;
@@ -116,6 +114,25 @@ export interface ItemRow {
   marketCount: number | null;
 }
 
+/** Ids of accounts whose value has no item list behind it, per price provider. */
+export interface ItemBreakdownGaps {
+  steam: string[];
+  lis: string[];
+}
+
+/** Everything the headline and the item tables show, read at one moment. */
+export interface Snapshot {
+  accounts: AccountEntry[];
+  stats: StatsPayload;
+  /** "all" and every listed SteamID64 -> its item rows. */
+  items: Record<string, ItemRow[]>;
+  withoutBreakdown: ItemBreakdownGaps;
+}
+
+export type UpdateState =
+  | { status: "none" }
+  | { status: "available" | "downloading" | "ready"; version: string; failed?: boolean };
+
 /** Account values for one price provider at one moment. */
 export interface HistorySeries {
   /** null when some listed account is not covered. `accounts` says which ones are. */
@@ -127,6 +144,8 @@ export interface HistorySeries {
 export interface HistoryEntry extends HistorySeries {
   /** Absent in points written by earlier versions, whose completeness is unknown. */
   v?: 2;
+  /** Absent in points written by versions up to 0.2.0, which are told apart by `ts`. */
+  id?: string;
   ts: string;
   items: number;
   /** Accounts whose Steam value is approximate -> date of its oldest unlisted price. */

@@ -21,14 +21,17 @@ export const fetchAccounts = async (
 ): Promise<void> => {
   for (const [index, account] of session.targets.entries()) {
     throwIfCancelled(request.signal);
+    session.reading = account.id64;
     try {
       const snapshot = await source.fetchInventory(account.id64, request);
       session.fetched.set(account.id64, { snapshot, error: null });
+      session.reading = null;
       await onSnapshot(snapshot);
     } catch (failure) {
       throwIfCancelled(request.signal);
       const error = errorMessage(failure);
       session.fetched.set(account.id64, { snapshot: null, error });
+      session.reading = null;
       progress.addError(`${account.nickname}: ${error}`);
     }
     progress.publish({ completedAccounts: index + 1, message: `Loaded ${account.nickname}` });

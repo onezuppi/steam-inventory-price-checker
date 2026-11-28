@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { comparable, Range, RANGES, ScopePoint, visibleHistory } from "../lib/historyView";
+import { chartPlaceholder, comparable, Range, RANGES, ScopePoint, visibleHistory } from "../lib/historyView";
 import HistoryChart from "./HistoryChart";
 import SegmentedControl from "./SegmentedControl";
 
@@ -28,9 +28,7 @@ const HistorySection = ({ points, emptyText }: HistorySectionProps) => {
           <HistoryChart points={visible} />
         </div>
       ) : (
-        <p className="empty">
-          {visible.length === 1 ? "One scan saved. Run another to draw the line." : emptyText}
-        </p>
+        <p className="empty">{chartPlaceholder(points, visible, range, emptyText)}</p>
       )}
     </section>
   );
