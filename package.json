@@ -1,6 +1,6 @@
 {
   "name": "steam-inventory-price-checker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Desktop app that values CS2 inventories of several Steam accounts at Steam Market and LIS-SKINS prices",
   "author": "onezuppi",

@@ -54,6 +54,8 @@ jobs:
           test -f "release/$installer.blockmap"
           grep -qx "version: $version" release/latest.yml
           grep -qx "path: $installer" release/latest.yml
+      - name: Install, start and uninstall the app
+        run: node scripts/verify-installed.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
