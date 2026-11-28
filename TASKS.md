@@ -1,4 +1,6 @@
-# Steam Inventory Studio - tasks
+# Steam Inventory Price Checker - tasks
+
+**English** | [Русский](TASKS.ru.md)
 
 ## Next
 
@@ -26,7 +28,7 @@
 - [x] Add a short README with setup, development, and release commands.
 - [x] Code signing: decided on 2026-11-28 not to sign the installer. SmartScreen can warn, and updates rely on GitHub release access alone.
 - [x] Add auto-update from GitHub releases: it downloads and installs only on request.
-- [ ] Check one real update between two published releases: download, restart and install. Only a local fake feed was used so far, and the install button was not pressed.
+- [x] Check one real update between two published releases: on 2026-11-28 the installed 0.3.0 updated itself to 0.3.1 through both buttons. Nothing was downloaded before the first press, and 13 accounts and 7 history points were kept.
 - [ ] `package.json` overrides `minimatch` to 11.0.8 inside `electron-builder` 26 (GHSA-g3hv-75wg-m249). Remove the override when `electron-builder` depends on a fixed version itself. The macOS-only `@electron/universal` path was not run.
 
 ## Open checks against real services

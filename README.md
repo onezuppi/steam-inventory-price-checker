@@ -1,144 +1,168 @@
 # Steam Inventory Price Checker
 
-Приложение для Windows. Оно оценивает инвентари CS2 нескольких аккаунтов Steam по ценам Steam Market и LIS-SKINS.
+**English** | [Русский](README.ru.md)
 
-Проект не связан с Valve, Steam и LIS-SKINS.
+A Windows app that values the CS2 inventories of several Steam accounts at Steam Market and LIS-SKINS prices. The interface is in English.
 
-## Возможности
+This project is not affiliated with Valve, Steam or LIS-SKINS.
 
-- Общая стоимость и стоимость каждого аккаунта.
-- Переключение между ценами Steam и LIS-SKINS.
-- Список предметов и пять самых дорогих позиций для продажи.
-- История стоимости с графиком.
-- Добавление, изменение и удаление аккаунтов.
-- Отмена скана.
-- Обновление из релизов GitHub по кнопке.
+![Total value of all accounts and the value chart](docs/screenshots/overview.png)
 
-## Установка
+The screenshots show demo data: the accounts, their items and the prices are made up.
 
-1. Откройте [страницу релизов](https://github.com/onezuppi/steam-inventory-price-checker/releases).
-2. Скачайте файл `steam-inventory-price-checker-<версия>-setup.exe`.
-3. Запустите установщик.
+## Features
 
-Установщик не подписан сертификатом, и подписывать его не планируется. Windows SmartScreen может показать предупреждение. Скачивайте установщик только со страницы релизов этого репозитория.
+- The total value and the value of each account.
+- Switching between Steam and LIS-SKINS prices.
+- An item list and the five most valuable positions to sell.
+- Value history with a chart.
+- Adding, editing and removing accounts.
+- Scan cancellation.
+- Updates from GitHub releases at the press of a button.
 
-## Обновление
+## Screenshots
 
-Версия 0.2.0 и более ранние не обновляются сами. Следующую версию установите поверх вручную.
+### Items
 
-В версиях новее 0.2.0 приложение при запуске один раз проверяет релизы этого репозитория на GitHub.
+Each item with both prices, the LIS-SKINS to Steam ratio and the accounts that hold it.
 
-1. Если есть новая версия, внизу боковой панели появляется кнопка **Download update**.
-2. После загрузки появляется кнопка **Restart and install**.
+![Item table](docs/screenshots/items.png)
 
-- Без нажатия кнопки приложение ничего не скачивает и не устанавливает. При обычном закрытии установка тоже не запускается.
-- Пока идет скан или есть очередь, кнопка установки неактивна.
-- Если проверка не удалась, например без сети, приложение ничего не показывает и работает как обычно.
-- Черновики и pre-release приложение не предлагает. Более старую версию оно тоже не ставит.
+### Steam prices
 
-### Чему вы доверяете
+![Total value at Steam Market prices](docs/screenshots/steam-prices.png)
 
-Установщик не подписан. Приложение сверяет скачанный файл с контрольной суммой SHA-512 из файла `latest.yml` того же релиза. Это защищает от поврежденной загрузки. Это не доказывает, кто собрал файл.
+### Adding an account
 
-Поэтому вы доверяете:
+![Add account dialog](docs/screenshots/add-account.png)
 
-- GitHub и соединению HTTPS с ним;
-- всем, кто может менять релизы этого репозитория, включая владельца, его токены и учетную запись;
-- workflow **Release**, действиям GitHub Actions в нем и пакетам npm, с которыми собирается приложение;
-- вашему компьютеру: программы под вашей учетной записью могут изменить скачанный файл.
+## Installation
 
-Тот, кто получит право публиковать релизы, сможет предложить свой установщик всем пользователям. Установка все равно начнется только после нажатия кнопки.
+1. Open the [releases page](https://github.com/onezuppi/steam-inventory-price-checker/releases).
+2. Download `steam-inventory-price-checker-<version>-setup.exe`.
+3. Run the installer.
 
-## Первый запуск
+The installer is not signed, and there are no plans to sign it. Windows SmartScreen may show a warning. Download the installer only from the releases page of this repository.
 
-1. Нажмите **Add account**.
-2. Укажите имя и SteamID64. Это 17 цифр, которые начинаются с `7656119`.
-3. Нажмите **Scan**.
+## Updates
 
-Инвентарь аккаунта должен быть открыт в настройках приватности Steam. Пароль и API-ключ приложению не нужны.
+Version 0.2.0 and earlier do not update themselves. Install the next version over them by hand.
 
-## Почему скан идет долго
+Versions after 0.2.0 check the GitHub releases of this repository once at startup.
 
-Steam ограничивает частоту запросов. Приложение запрашивает цену каждого типа предмета отдельно, с паузой 4,2 секунды. Например, 200 типов предметов без кэша занимают около 15 минут.
+1. If there is a new version, a **Download update** button appears at the bottom of the sidebar.
+2. After the download, a **Restart and install** button appears.
 
-- Значения появляются по ходу скана.
-- Свежие цены берутся из кэша.
-- Скан можно отменить.
-- Если Steam просит подождать, приложение делает паузу.
+- The app downloads and installs nothing until you press a button. Closing the app does not start an installation either.
+- The install button is disabled while a scan is running or queued.
+- If the check fails, for example without a network, the app shows nothing and works as usual.
+- The app does not offer drafts or pre-releases. It does not install an older version either.
 
-## Пометки у сумм
+### What you trust
 
-- Неполная сумма и сумма по старым ценам помечаются. Они не записываются в историю как новое наблюдение.
-- Если Steam подтверждает, что у предмета больше нет цены, берется последняя известная. Такая точка истории помечается как приблизительная.
-- Для некоторых значений из старых версий список предметов не сохранен. Приложение сообщает об этом. Скан восстанавливает список.
-- Стоимость одного вида предмета на одном аккаунте округляется до цента. Все итоги складываются из этих сумм.
-- Оценки из версии 0.1.1 помечаются как непроверенные.
-- Оценка аккаунта, который не входил в скан, переносится в новую точку, только если ей не больше 24 часов.
+The installer is not signed. The app compares the downloaded file with the SHA-512 checksum in `latest.yml` of the same release. This protects against a damaged download. It does not prove who built the file.
 
-## Где хранятся данные
+So you trust:
 
-Установленное приложение хранит данные в папке `%APPDATA%\steam-inventory-price-checker`:
+- GitHub and the HTTPS connection to it;
+- everyone who can change the releases of this repository, including the owner, their tokens and their account;
+- the **Release** workflow, the GitHub Actions it uses and the npm packages the app is built with;
+- your computer: programs running under your user account can change the downloaded file.
 
-| Файл | Содержимое |
+Anyone who gains the right to publish releases can offer their own installer to all users. The installation still starts only after a button press.
+
+## First run
+
+1. Press **Add account**.
+2. Enter a name and a SteamID64. It is 17 digits starting with `7656119`.
+3. Press **Scan**.
+
+The account's inventory must be public in the Steam privacy settings. The app needs no password or API key.
+
+## Why a scan takes a long time
+
+Steam limits the request rate. The app asks for the price of each item type separately, with a 4.2 second pause. For example, 200 item types without a cache take about 15 minutes.
+
+- Values appear while the scan runs.
+- Fresh prices come from the cache.
+- You can cancel a scan.
+- If Steam asks to wait, the app pauses.
+
+## Marks on totals
+
+- An incomplete total and a total based on old prices are marked. They are not recorded in history as a new observation.
+- If Steam confirms that an item no longer has a price, the last known price is used. Such a history point is marked as approximate.
+- Some values saved by old versions have no item list. The app says so. A scan restores the list.
+- The value of one item type on one account is rounded to a cent. All totals are sums of these amounts.
+- Values from version 0.1.1 are marked as unverified.
+- The value of an account that was not part of a scan is carried into a new point only if it is at most 24 hours old.
+
+## Where the data is stored
+
+The installed app stores its data in `%APPDATA%\steam-inventory-price-checker`:
+
+| File | Content |
 |---|---|
-| `accounts.json` | список аккаунтов |
-| `last_scan.json` | результаты последнего скана |
-| `scan_history.json` | история стоимости |
-| `price_cache.json` | кэш цен Steam |
+| `accounts.json` | the account list |
+| `last_scan.json` | results of the last scan |
+| `scan_history.json` | value history |
+| `price_cache.json` | Steam price cache |
 
-Перед обновлением или переходом на старую версию закройте приложение и скопируйте эту папку. Если приложение найдет поврежденный файл, оно сохранит его копию рядом. Если последней в файл писала версия 0.1.1 или старше, приложение перед изменениями сохраняет копию `*.before-upgrade-<код>.bak`. Код зависит от содержимого, поэтому после отката и повторного обновления появляется новая копия.
+Before you update or go back to an older version, close the app and copy this folder. If the app finds a damaged file, it saves a copy next to it. If version 0.1.1 or older wrote a file last, the app saves a `*.before-upgrade-<code>.bak` copy before changing it. The code depends on the content, so a new copy appears after a rollback and a second upgrade.
 
-Приложение обращается к `steamcommunity.com`, серверам картинок Steam и `lis-skins.com`. Установленное приложение также обращается к GitHub за обновлениями.
+The app connects to `steamcommunity.com`, Steam image servers and `lis-skins.com`. The installed app also connects to GitHub for updates.
 
-## Разработка
+## Development
 
-Нужен Node.js 22.12 или новее.
+You need Node.js 22.12 or newer.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-В режиме разработки список аккаунтов лежит в файле `accounts.json` в корне проекта. Этот файл и его копии исключены из git. Не добавляйте их принудительно: SteamID являются личными данными.
+In development mode the account list is `accounts.json` in the project root. This file and its copies are excluded from git. Do not force-add them: SteamIDs are personal data.
 
-Формат файла:
+File format:
 
 ```json
 [{ "nickname": "main", "id64": "7656119XXXXXXXXXX" }]
 ```
 
-SteamID64 записывайте строкой, в кавычках.
+Write the SteamID64 as a string, in quotes.
 
-### Проверки
+### Checks
 
-| Команда | Что проверяет |
+| Command | What it checks |
 |---|---|
-| `npm run typecheck` | типы |
-| `npm test` | тесты без обращения в сеть |
-| `npm run build` | сборку |
-| `npm run test:production` | файлы production-сборки |
-| `npm run test:electron` | защиту окна в Electron, нужен `npm run build` |
+| `npm run typecheck` | types |
+| `npm test` | tests without network access |
+| `npm run build` | the build |
+| `npm run test:production` | production build files |
+| `npm run test:electron` | Electron window protection, needs `npm run build` |
 
-### Сборка установщика
+CI also builds the installer and runs `scripts/verify-installed.mjs`: it installs the app, opens its first screen and uninstalls it. The script refuses to run outside CI.
+
+### Building the installer
 
 ```bash
 npm run electron:build
 ```
 
-Установщик появится в папке `release`.
+The installer appears in the `release` folder.
 
-Иконку рисует скрипт `python scripts/make-icon.py`. Для него нужна библиотека Pillow.
+The icon is drawn by `python scripts/make-icon.py`. It needs the Pillow library.
 
-## Выпуск релиза
+## Publishing a release
 
-1. Поднимите версию: `npm version <версия> --no-git-tag-version`.
-2. Сделайте commit и дождитесь успешного CI.
-3. Создайте и отправьте тег `v<версия>`.
+1. Raise the version: `npm version <version> --no-git-tag-version`.
+2. Commit and wait for CI to pass.
+3. Create and push the `v<version>` tag.
 
-Workflow **Release** соберет установщик и проверит `latest.yml`. Затем он создаст черновик, загрузит установщик, `.blockmap` и `latest.yml` и только после этого опубликует релиз. Тег должен совпадать с версией в `package.json`. Версия с суффиксом, например `1.0.0-rc.1`, публикуется как pre-release.
+The **Release** workflow builds the installer, checks `latest.yml` and checks the installation. Then it creates a draft, uploads the installer, the `.blockmap` and `latest.yml`, and only then publishes the release. The tag must match the version in `package.json`. A version with a suffix, such as `1.0.0-rc.1`, is published as a pre-release.
 
-Установленные приложения берут обновление только из последнего полного релиза. Не удаляйте из него эти три файла и не загружайте их вручную из другой сборки.
+Installed apps take updates only from the latest full release. Do not delete these three files from it and do not upload them by hand from another build.
 
-## Лицензия
+## License
 
 [MIT](LICENSE)
