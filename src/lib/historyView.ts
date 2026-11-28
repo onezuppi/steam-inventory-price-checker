@@ -67,10 +67,13 @@ export const scopeHistory = (
     return [{ ts: entry.ts, items: entry.items, legacy: !entry.v, approxSince, ...point }];
   });
 
-export const emptyHistoryText = (provider: Provider) =>
+/** `hasHistory` tells a new user apart from one whose saved scans lack LIS-SKINS values. */
+export const emptyHistoryText = (provider: Provider, hasHistory: boolean) =>
   provider === "lis"
     ? {
-        chart: "No LIS-SKINS history for this view yet. Scans saved by earlier versions hold only Steam values.",
+        chart: hasHistory
+          ? "No LIS-SKINS history for this view yet. Scans saved by earlier versions hold only Steam values."
+          : "No scans saved yet. Every scan from now on is recorded here.",
         table: "No LIS-SKINS scans saved for this view yet.",
       }
     : {

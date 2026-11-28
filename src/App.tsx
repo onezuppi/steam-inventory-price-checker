@@ -42,7 +42,7 @@ const App = () => {
   const shownItems = useMemo(() => itemsOf(items, provider), [items, provider]);
   const lisItems = itemsOf(items, "lis");
   const lisPriced = lisItems.filter((item) => item.lisPrice > 0).length;
-  const emptyText = emptyHistoryText(provider);
+  const emptyText = emptyHistoryText(provider, data.history.length > 0);
 
   const onAdded = async (id64: string) => {
     await refresh();

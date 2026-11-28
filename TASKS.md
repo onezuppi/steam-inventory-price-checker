@@ -21,9 +21,12 @@
 
 ## Release
 
-- [ ] Build and verify a distributable installer for Windows.
-- [ ] Move user-managed accounts and cache data to a documented per-user data directory.
-- [ ] Add a short README with setup, development, and release commands.
+- [x] Build and verify a distributable installer for Windows.
+- [x] Move user-managed accounts and cache data to a documented per-user data directory.
+- [x] Add a short README with setup, development, and release commands.
+- [ ] Sign the installer: it needs a code signing certificate.
+- [ ] Decide on auto-update.
+- [ ] `npm audit` reports moderate `minimatch` findings inside `electron-builder` 26 (build time only). Update when it ships a fix.
 
 ## Open findings from the second review
 
@@ -33,7 +36,7 @@
 - [ ] Count and sort the "Accounts" column by the selected price provider only.
 - [ ] Use one rounding rule for item rows and totals. Sub-cent LIS-SKINS prices can make rows differ from the total by a cent.
 - [ ] Verify against real Steam (not verified): an unsellable item without `market_hash_name` rejects the whole inventory, and a marketable item without a listing keeps the account incomplete if `priceoverview` answers HTTP 500 or `success:false`.
-- [ ] Verify against real services (checked once on 2026-11-26/27 with one public inventory of 354 assets: the shapes below held, with no 429 and no second page; still unchecked for empty, multi-page and other inventories): `total_inventory_count` is a number (0 for an empty inventory), assets carry `assetid`, and the LIS-SKINS export has no rows without a name or price. One nameless row stops LIS-SKINS history for every account that owns an unlisted item.
+- [ ] Verify against real services (2026-11-28: 13 real inventories of 6 to 388 assets kept the shapes below, and two real 429 answers were waited out; no empty or multi-page inventory was available): the shapes below held, with no 429 and no second page; still unchecked for empty, multi-page and other inventories): `total_inventory_count` is a number (0 for an empty inventory), assets carry `assetid`, and the LIS-SKINS export has no rows without a name or price. One nameless row stops LIS-SKINS history for every account that owns an unlisted item.
 - [ ] Name the upgrade backup after its content, so that rollback and a second upgrade still get a fresh copy.
 - [ ] Give history points their own ID instead of matching them by `ts`.
 - [ ] Say why a row is incomplete after a first scan was cancelled while prices loaded: it keeps no error and no pending count.
