@@ -1,0 +1,21 @@
+/* ---------- narrow ---------- */
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .main {
+    padding: 0 20px 40px;
+  }
+
+  .progress {
+    margin: 0 -20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress span {
+    transition: none;
+  }
+}

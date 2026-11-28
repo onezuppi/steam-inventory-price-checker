@@ -1,50 +1,65 @@
 {
   "name": "steam-inventory-price-checker",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
-  "main": "electron/main.js",
+  "description": "Desktop app that values CS2 inventories of several Steam accounts at Steam Market and LIS-SKINS prices",
+  "author": "onezuppi",
+  "license": "MIT",
+  "homepage": "https://github.com/onezuppi/steam-inventory-price-checker#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/onezuppi/steam-inventory-price-checker.git"
+  },
+  "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "concurrently \"npm:dev:react\" \"npm:dev:electron\"",
     "dev:react": "vite --host 127.0.0.1",
-    "dev:electron": "wait-on http://localhost:5173 && electron .",
-    "build": "tsc && vite build",
-    "test:lis-skins": "node --test electron/services/lisSkins.test.js",
+    "dev:electron": "npm run build:main && wait-on http://localhost:5173 && electron .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json --noEmit",
+    "build:main": "node -e \"require('fs').rmSync('dist-electron',{recursive:true,force:true})\" && tsc -p tsconfig.electron.json",
+    "build": "tsc -p tsconfig.json && npm run build:main && vite build",
+    "test": "node -e \"require('fs').rmSync('dist-test',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test \"dist-test/tests/**/*.test.js\"",
     "test:production": "node scripts/verify-production-build.mjs",
+    "test:electron": "electron scripts/verify-electron-shell.cjs",
     "preview": "vite preview",
     "electron:build": "npm run build && electron-builder"
   },
   "dependencies": {
     "@mantine/core": "^6.0.21",
     "@mantine/hooks": "^6.0.21",
-    "@mantine/notifications": "^6.0.21",
     "chart.js": "^4.4.0",
     "react": "^18.3.0",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^18.3.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "@types/react": "^18.2.41",
     "@types/react-dom": "^18.2.14",
-    "@vitejs/plugin-react": "^4.1.0",
-    "concurrently": "^8.2.1",
-    "electron": "^26.3.0",
-    "electron-builder": "^24.11.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.3.3",
-    "vite": "^5.0.4",
-    "wait-on": "^7.0.1"
+    "vite": "^8.4.0",
+    "wait-on": "^9.5.1"
   },
   "build": {
-    "appId": "com.example.steaminventory",
+    "appId": "io.github.onezuppi.steaminventory",
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "dist-electron/**/*"
     ],
     "extraResources": [],
     "directories": {
       "output": "release",
-      "buildResources": "build"
+      "buildResources": "assets"
+    },
+    "nsis": {
+      "guid": "227de183-6210-5a4c-a49a-e9f3787719c1"
     },
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         "nsis"
       ],

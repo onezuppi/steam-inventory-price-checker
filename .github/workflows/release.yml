@@ -20,6 +20,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Check that the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
       - name: Changelog from commits
         shell: bash
         run: |
@@ -33,8 +39,10 @@ jobs:
           cat CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/')
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: npm run test:production
+      - run: npm run test:electron
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         with:
@@ -51,3 +59,5 @@ jobs:
             release/*.blockmap
             release/latest.yml
           body_path: CHANGELOG.md
+          # A version with a suffix, such as v1.2.0-rc.1, is a pre-release.
+          prerelease: ${{ contains(github.ref_name, '-') }}

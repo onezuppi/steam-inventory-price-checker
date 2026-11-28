@@ -1,8 +1,8 @@
+import { MantineProvider } from "@mantine/core";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { MantineProvider } from "@mantine/core";
 import App from "./App";
-import "./styles.css";
+import "./styles/index.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
@@ -16,7 +16,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         defaultRadius: 4,
       }}
     >
-        <App />
+      <App />
     </MantineProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );
