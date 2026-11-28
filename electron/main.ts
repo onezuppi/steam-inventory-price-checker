@@ -1,8 +1,9 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, net } from "electron";
 import { abortableSleep } from "./abort";
 import { createBackend } from "./backend";
 import { registerIpc } from "./ipc";
 import { createWindow } from "./window";
+import { createExternalFetch } from "./externalFetch";
 
 const focusExistingWindow = () => {
   const [window] = BrowserWindow.getAllWindows();
@@ -23,7 +24,7 @@ const start = () => {
         appDir: app.getAppPath(),
         exePath: app.getPath("exe"),
       },
-      fetch: (input, init) => fetch(input, init),
+      fetch: createExternalFetch((url, init) => net.fetch(url, init)),
       sleep: abortableSleep,
       now: () => Date.now(),
     }),
