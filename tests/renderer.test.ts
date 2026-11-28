@@ -73,7 +73,6 @@ test("history is scoped to an account and a time range", () => {
 
   const all = scopeHistory(history, "all", "steam", listed);
   const now = Date.parse("2026-01-21T00:00:00.000Z");
-  // Only one point falls inside the window, so the one before it starts the line.
-  assert.deepEqual(visibleHistory(all, "7d", now).map((point) => point.value), [2, 20]);
+  assert.deepEqual(visibleHistory(all, "7d", now).map((point) => point.value), [20]);
   assert.equal(visibleHistory(all, "all", now).length, 3);
 });

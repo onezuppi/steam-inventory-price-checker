@@ -67,28 +67,45 @@ export const scopeHistory = (
     return [{ ts: entry.ts, items: entry.items, legacy: !entry.v, approxSince, ...point }];
   });
 
-/** `hasHistory` tells a new user apart from one whose saved scans lack LIS-SKINS values. */
-export const emptyHistoryText = (provider: Provider, hasHistory: boolean) =>
-  provider === "lis"
-    ? {
-        chart: hasHistory
-          ? "No LIS-SKINS history for this view yet. Scans saved by earlier versions hold only Steam values."
-          : "No scans saved yet. Every scan from now on is recorded here.",
-        table: "No LIS-SKINS scans saved for this view yet.",
-      }
-    : {
-        chart: "No scans saved for this account yet. Every scan from now on is recorded here.",
-        table: "History starts with your next scan.",
-      };
+const emptySteamText = (hasHistory: boolean, isAll: boolean) => {
+  if (!hasHistory) {
+    const chart = isAll ? "No scans saved yet." : "No scans saved for this account yet.";
+    return { chart: `${chart} Every scan from now on is recorded here.`, table: "History starts with your next scan." };
+  }
+  const none = isAll ? "No saved scan includes any of the listed accounts." : "No saved scan includes this account.";
+  return { chart: `${none} Every scan from now on is recorded here.`, table: none };
+};
+
+/** `hasHistory` means that some scan is saved, whichever accounts it covered. */
+export const emptyHistoryText = (provider: Provider, hasHistory: boolean, isAll: boolean) => {
+  if (provider === "steam") {
+    return emptySteamText(hasHistory, isAll);
+  }
+  const subject = isAll ? "any of the listed accounts" : "this account";
+  return {
+    chart: hasHistory
+      ? `No saved scan has a LIS-SKINS value for ${subject}. Scans saved by earlier versions hold only Steam values.`
+      : "No scans saved yet. Every scan from now on is recorded here.",
+    table: "No LIS-SKINS scans saved for this view yet.",
+  };
+};
+
+const daysOf = (range: Range) => RANGES.find((entry) => entry.id === range)?.days ?? Infinity;
 
 export const visibleHistory = (points: ScopePoint[], range: Range, now: number): ScopePoint[] => {
-  const days = RANGES.find((entry) => entry.id === range)?.days ?? Infinity;
-  if (!Number.isFinite(days)) {
-    return points;
+  const from = now - daysOf(range) * DAY_MS;
+  return points.filter((point) => new Date(point.ts).getTime() >= from);
+};
+
+/** What stands in place of the chart while fewer than two points are visible. */
+export const chartPlaceholder = (all: ScopePoint[], visible: ScopePoint[], range: Range, emptyText: string) => {
+  if (!all.length) {
+    return emptyText;
   }
-  const inRange = points.filter((point) => new Date(point.ts).getTime() >= now - days * DAY_MS);
-  // A single point draws nothing; keep the last scan before the window so the line has a start.
-  return inRange.length >= 2 ? inRange : points.slice(-2);
+  if (range === "all") {
+    return "One scan saved. Run another to draw the line.";
+  }
+  return visible.length ? `Only one scan in the last ${daysOf(range)} days.` : `No scans in the last ${daysOf(range)} days.`;
 };
 
 /** Newest first, each with its change from the scan before. */

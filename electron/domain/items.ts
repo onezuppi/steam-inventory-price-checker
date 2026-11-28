@@ -1,5 +1,6 @@
 import { roundCents, sum } from "../../shared/money";
 import type { AccountEntry, ItemRow } from "../../shared/types";
+import { lineValue } from "./lines";
 import type { PricedLine, ScanResults } from "./results";
 
 interface Holding {
@@ -24,7 +25,7 @@ const groupByName = (accounts: AccountEntry[], valuations: ScanResults["valuatio
   return holdings;
 };
 
-const totalOf = (lines: PricedLine[]) => roundCents(sum(lines.map((line) => line.price * line.amount)));
+const totalOf = (lines: PricedLine[]) => roundCents(sum(lines.map(lineValue)));
 
 /** One provider's side of an item, summed from each account's own lines. */
 const side = (lines: PricedLine[]) => {

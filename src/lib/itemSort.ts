@@ -39,6 +39,10 @@ export const itemAmount = (item: ItemRow, provider: Provider) =>
 export const itemsOf = (items: ItemRow[], provider: Provider): ItemRow[] =>
   items.filter((item) => itemAmount(item, provider) > 0);
 
+/** The accounts that hold the item in this provider's values. */
+export const holdersOf = (item: ItemRow, provider: Provider) =>
+  item.accounts.filter((entry) => (provider === "lis" ? entry.lisAmount : entry.steamAmount) > 0);
+
 /** The chosen provider's price and total come first. */
 export const itemColumns = (provider: Provider): { key: ItemSortKey; label: string }[] => {
   const prices: { key: ItemSortKey; label: string }[] = [
@@ -83,7 +87,7 @@ const itemComparators = (provider: Provider): Record<ItemSortKey, Compare> => ({
   pricePercentOfSteam: byPercent,
   total: by((item) => item.total),
   lisTotal: by((item) => item.lisTotal),
-  accounts: by((item) => item.accounts.length),
+  accounts: by((item) => holdersOf(item, provider).length),
 });
 
 export const sortItems = (items: ItemRow[], sort: Sort<ItemSortKey>, provider: Provider): ItemRow[] =>

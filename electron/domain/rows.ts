@@ -12,8 +12,6 @@ export const emptyRow = (account: AccountEntry): AccountStats => ({
   complete: true,
   pending_types: 0,
   total_value_usd: 0,
-  previous_total_value_usd: 0,
-  change_percent: 0,
   assets_count: 0,
   item_types: 0,
   missing_prices: 0,

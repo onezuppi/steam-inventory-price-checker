@@ -28,7 +28,7 @@ const mergeRow = (
 ) => {
   const previousLines = Object.hasOwn(saved.valuations, row.id64) ? saved.valuations[row.id64] : undefined;
   const unchanged = { row, lines: previousLines, recorded: { steam: false, lis: false } };
-  const attempt = session.fetched.get(row.id64);
+  const attempt = session.relisted.has(row.id64) ? undefined : session.fetched.get(row.id64);
   if (!attempt) {
     return unchanged;
   }
@@ -67,7 +67,7 @@ export const mergeResults = (saved: ScanResults, rows: AccountStats[], session: 
   const savedRows = { ...saved.rows };
   const valuations = { ...saved.valuations };
   for (const { row, lines } of merged) {
-    if (session.fetched.has(row.id64)) {
+    if (session.fetched.has(row.id64) && !session.relisted.has(row.id64)) {
       savedRows[row.id64] = row;
       if (lines) {
         valuations[row.id64] = lines;

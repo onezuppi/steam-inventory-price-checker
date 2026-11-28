@@ -1,6 +1,6 @@
 {
   "name": "steam-inventory-price-checker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Desktop app that values CS2 inventories of several Steam accounts at Steam Market and LIS-SKINS prices",
   "author": "onezuppi",
@@ -22,12 +22,13 @@
     "test:production": "node scripts/verify-production-build.mjs",
     "test:electron": "electron scripts/verify-electron-shell.cjs",
     "preview": "vite preview",
-    "electron:build": "npm run build && electron-builder"
+    "electron:build": "npm run build && electron-builder --publish never"
   },
   "dependencies": {
     "@mantine/core": "^6.0.21",
     "@mantine/hooks": "^6.0.21",
     "chart.js": "^4.4.0",
+    "electron-updater": "^6.8.11",
     "react": "^18.3.0",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^18.3.0"
@@ -65,6 +66,17 @@
       ],
       "artifactName": "steam-inventory-price-checker-${version}-setup.${ext}"
     },
-    "productName": "Steam Inventory Price Checker"
+    "productName": "Steam Inventory Price Checker",
+    "publish": {
+      "provider": "github",
+      "owner": "onezuppi",
+      "repo": "steam-inventory-price-checker",
+      "releaseType": "release"
+    },
+    "detectUpdateChannel": false
+  },
+  "overrides": {
+    "minimatch@^10.2.5": "11.0.8",
+    "minimatch@^9.0.3": "11.0.8"
   }
 }

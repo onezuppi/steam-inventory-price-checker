@@ -5,12 +5,17 @@ import path from "node:path";
 import test from "node:test";
 import type { ProgressFrame } from "../shared/types";
 import { IDS } from "./support/fakeSteam";
-import { createWorld, rowOf } from "./support/harness";
+import { createWorld, rowOf, World } from "./support/harness";
 import type { Backend } from "./support/backend";
 
 const HOURS_7 = 7 * 60 * 60 * 1000;
 const itemSum = async (app: Backend, scope = "all") =>
   (await app.getAccountItems(scope)).reduce((sum, item) => sum + item.total, 0);
+/** The copies made of `file` before it was first rewritten. */
+const upgradeCopies = async (world: World, file: string) => {
+  const names = (await world.files()).filter((name) => name.startsWith(`${file}.before-upgrade-`));
+  return Promise.all(names.map((name) => world.read(name)));
+};
 const totals = async (app: Backend) => (await app.getHistory()).map((entry) => entry.total);
 
 test("1: after a partial scan the item list still adds up to the headline, also after restart", async () => {
@@ -122,7 +127,7 @@ test("6: legacy values are marked unknown, backed up, and never carried into new
   const app = world.boot();
   const legacy = await rowOf(app, IDS[0]);
   assert.deepEqual([legacy.total_value_usd, legacy.legacy], [0, true]);
-  assert.equal(await world.read("scan_history.json.before-upgrade.bak"), LEGACY);
+  assert.deepEqual(await upgradeCopies(world, "scan_history.json"), [LEGACY]);
   assert.ok((await app.getNotices()).some((notice) => notice.includes("earlier version")));
 
   await app.scan([IDS[1]]);
@@ -130,7 +135,7 @@ test("6: legacy values are marked unknown, backed up, and never carried into new
   assert.deepEqual(old, JSON.parse(LEGACY)[0]);
   // New points are still recorded; the unknown account is simply not covered.
   assert.deepEqual([added.v, added.total, added.accounts], [2, null, { [IDS[1]]: 100 }]);
-  assert.equal(await world.read("scan_history.json.before-upgrade.bak"), LEGACY);
+  assert.deepEqual(await upgradeCopies(world, "scan_history.json"), [LEGACY]);
 });
 
 test("6: results saved without priced lines load as legacy, with a backup", async () => {
@@ -149,5 +154,5 @@ test("6: results saved without priced lines load as legacy, with a backup", asyn
   const upgraded = world.boot();
   assert.equal((await rowOf(upgraded, IDS[0])).legacy, true);
   assert.equal(await itemSum(upgraded), 100);
-  assert.equal(await world.read("last_scan.json.before-upgrade.bak"), original);
+  assert.deepEqual(await upgradeCopies(world, "last_scan.json"), [original]);
 });

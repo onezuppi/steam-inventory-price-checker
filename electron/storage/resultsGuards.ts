@@ -23,8 +23,6 @@ export const isRow = (value: unknown): value is AccountStats =>
   [value.ok, value.complete, value.lis_stale, value.legacy].every((flag) => typeof flag === "boolean") &&
   [
     value.total_value_usd,
-    value.previous_total_value_usd,
-    value.change_percent,
     value.item_types,
     value.missing_prices,
     value.pending_types,

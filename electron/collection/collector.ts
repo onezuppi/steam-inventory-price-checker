@@ -12,6 +12,7 @@ export type CollectorDeps = ScanDeps & CommitDeps;
 
 interface ActiveScan {
   controller: AbortController;
+  relisted: Set<string>;
   /** Present until its results are saved. */
   session: ScanSession | null;
 }
@@ -34,7 +35,7 @@ export const createCollector = (deps: CollectorDeps) => {
       throw new Error("no accounts selected for collection");
     }
     const saved = await deps.results.load();
-    const session = createSession(targets, new Date(deps.now()).toISOString());
+    const session = createSession(targets, new Date(deps.now()).toISOString(), scan.relisted);
     scan.session = session;
     await runScan(session, saved, { deps, progress, signal });
     await commit(scan, "final");
@@ -84,11 +85,13 @@ export const createCollector = (deps: CollectorDeps) => {
     isRunning: () => active !== null,
     onProgress: progress.subscribe,
     cancel: () => active?.controller.abort(),
+    /** A running scan must not write what it read for this ID before it was listed anew. */
+    relist: (id64: string) => void active?.relisted.add(id64),
     async start(targetIds?: string[]): Promise<void> {
       if (active) {
         throw new Error("A scan is already running");
       }
-      active = { controller: new AbortController(), session: null };
+      active = { controller: new AbortController(), relisted: new Set(), session: null };
       progress.reset();
       await execute(active, targetIds);
     },

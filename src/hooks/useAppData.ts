@@ -1,37 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AccountEntry, AccountStats, HistoryEntry, SummaryPayload } from "../../shared/types";
+import type { HistoryEntry, Snapshot } from "../../shared/types";
 import { readableError } from "../lib/messages";
 
-const EMPTY_SUMMARY: SummaryPayload = {
-  totalValue: 0,
-  totalAccounts: 0,
-  okAccounts: 0,
-  errorAccounts: 0,
-  missingPriceEntries: 0,
-  totalItems: 0,
-  lastUpdated: "",
+const EMPTY_SNAPSHOT: Snapshot = {
+  accounts: [],
+  stats: {
+    rows: [],
+    summary: {
+      totalValue: 0,
+      totalAccounts: 0,
+      okAccounts: 0,
+      errorAccounts: 0,
+      missingPriceEntries: 0,
+      totalItems: 0,
+      lastUpdated: "",
+    },
+  },
+  items: {},
+  withoutBreakdown: { steam: [], lis: [] },
 };
 
 export interface AppData {
-  accounts: AccountEntry[];
-  rows: AccountStats[];
-  summary: SummaryPayload;
+  /** Everything the headline and the tables show, replaced only as a whole. */
+  snapshot: Snapshot;
   history: HistoryEntry[];
   notices: string[];
   loadError: string | null;
-  /** Grows with every reload, so dependent data knows when to reload too. */
-  version: number;
 }
 
-const INITIAL: AppData = {
-  accounts: [],
-  rows: [],
-  summary: EMPTY_SUMMARY,
-  history: [],
-  notices: [],
-  loadError: null,
-  version: 0,
-};
+const INITIAL: AppData = { snapshot: EMPTY_SNAPSHOT, history: [], notices: [], loadError: null };
 
 const valueOf = <T,>(result: PromiseSettledResult<T>, fallback: T): T =>
   result.status === "fulfilled" ? result.value : fallback;
@@ -44,26 +41,20 @@ export const useAppData = () => {
   const refresh = useCallback(async () => {
     const request = ++latestRequest.current;
     const api = window.electronAPI;
-    const [accounts, stats, history] = await Promise.allSettled([api.getAccounts(), api.getStats(), api.getHistory()]);
+    const [snapshot, history] = await Promise.allSettled([api.getSnapshot(), api.getHistory()]);
     // Read last: loading the files above is what produces notices.
     const notices = await api.getNotices();
     // Reloads can finish out of order. An older answer must not replace a newer one.
     if (request !== latestRequest.current) {
       return;
     }
-    const failure = [accounts, stats, history].find((result) => result.status === "rejected");
-    setData((previous) => {
-      const shown = valueOf(stats, { rows: previous.rows, summary: previous.summary });
-      return {
-        accounts: valueOf(accounts, previous.accounts),
-        rows: shown.rows,
-        summary: shown.summary,
-        history: valueOf(history, previous.history),
-        notices,
-        loadError: failure ? readableError(failure.reason) : null,
-        version: previous.version + 1,
-      };
-    });
+    const failure = [snapshot, history].find((result) => result.status === "rejected");
+    setData((previous) => ({
+      snapshot: valueOf(snapshot, previous.snapshot),
+      history: valueOf(history, previous.history),
+      notices,
+      loadError: failure ? readableError(failure.reason) : null,
+    }));
   }, []);
 
   useEffect(() => {

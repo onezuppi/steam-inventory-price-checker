@@ -22,8 +22,14 @@ export const priceLines = (snapshot: InventorySnapshot, book: Record<string, Quo
     }),
   );
 
+/**
+ * The one rounding rule: an account's stack of one item is worth whole cents, and every total is
+ * a sum of such stacks. So item rows, account values and the total of all accounts add up.
+ */
+export const lineValue = (line: { price: number; amount: number }): number => roundCents(line.price * line.amount);
+
 export const linesTotal = (lines: ValuationLines): number =>
-  roundCents(sum(Object.values(lines).map((line) => line.price * line.amount)));
+  roundCents(sum(Object.values(lines).map(lineValue)));
 
 export const unpricedTypes = (lines: ValuationLines): number =>
   Object.values(lines).filter((line) => line.price <= 0).length;

@@ -18,6 +18,7 @@ const isEntry = (value: unknown): value is HistoryEntry =>
   isRecord(value) &&
   isDateText(value.ts) &&
   (value.v === undefined || value.v === 2) &&
+  (value.id === undefined || typeof value.id === "string") &&
   isFiniteNumber(value.items) &&
   (value.approx === undefined || isDates(value.approx)) &&
   (value.lis === undefined || isSeries(value.lis)) &&
@@ -28,8 +29,14 @@ export const decodeHistory = (raw: unknown): Decoded<HistoryEntry[]> => {
     throw new Error("expected a list of scans");
   }
   const entries = raw.filter(isEntry);
-  return { value: entries, lossy: entries.length !== raw.length, upgrade: entries.some((entry) => !entry.v) };
+  // An earlier version wrote last, first install or rollback, if the newest point is its own.
+  const newest = entries.at(-1);
+  return { value: entries, lossy: entries.length !== raw.length, upgrade: newest !== undefined && !newest.v };
 };
+
+/** Whether two records are one point. Versions up to 0.2.0 gave points no id. */
+export const samePoint = (a: HistoryEntry, b: HistoryEntry): boolean =>
+  a.id && b.id ? a.id === b.id : a.v === 2 && b.v === 2 && a.ts === b.ts;
 
 export const createHistoryStore = (userDataDir: string, notices: Notices) => {
   const store = createJsonStore<HistoryEntry[]>({
@@ -43,7 +50,7 @@ export const createHistoryStore = (userDataDir: string, notices: Notices) => {
     /** Adds the points the file does not hold yet, so it is safe to repeat. */
     async appendMissing(points: HistoryEntry[]) {
       const missingFrom = (entries: HistoryEntry[]) =>
-        points.filter((point) => !entries.some((entry) => entry.v === 2 && entry.ts === point.ts));
+        points.filter((point) => !entries.some((entry) => samePoint(entry, point)));
       if (missingFrom(await store.load()).length) {
         await store.update((entries) => [...entries, ...missingFrom(entries)].slice(-MAX_ENTRIES));
       }

@@ -141,3 +141,16 @@
 .account[data-active] .account-sub[data-tone="loss"] {
   color: #9c3a2b;
 }
+
+.update-notice {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.update-notice p {
+  margin: 0 0 6px;
+}
+
+.update-notice .btn {
+  width: 100%;
+}

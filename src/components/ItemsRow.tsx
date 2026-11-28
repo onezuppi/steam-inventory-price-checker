@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ItemRow } from "../../shared/types";
 import { percentOfSteam, priceOrDash } from "../lib/format";
-import { itemAmount, itemColumns, ItemSortKey, Provider, sourceLabel, unitPrice } from "../lib/itemSort";
+import { holdersOf, itemAmount, itemColumns, ItemSortKey, Provider, sourceLabel, unitPrice } from "../lib/itemSort";
 
 const Price = ({ value, varies }: { value: number; varies: boolean }) => (
   <>
@@ -47,9 +47,9 @@ const ItemsRow = ({ item, provider, showAccounts }: ItemsRowProps) => {
         ))}
       {showAccounts ? (
         <td className="num">
-          {item.accounts.length}
+          {holdersOf(item, provider).length}
           <span className="cell-sub">
-            {item.accounts
+            {holdersOf(item, provider)
               .map((entry) => `${entry.nickname} x${provider === "lis" ? entry.lisAmount : entry.steamAmount}`)
               .join(", ")}
           </span>

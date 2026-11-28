@@ -103,11 +103,18 @@ const checkNavigation = async (page) => {
   assert.equal(page.getURL(), home, "the window must not leave the application page");
 };
 
+/** The page looks the same without a sandbox, so the operating system is asked about the process. */
+const checkSandbox = (page) => {
+  const renderer = app.getAppMetrics().find((metric) => metric.pid === page.getOSProcessId());
+  assert.equal(renderer?.sandboxed, true, "the renderer process runs in the sandbox");
+};
+
 const check = async (page) => {
   await pause(1000);
+  checkSandbox(page);
   assert.equal(await page.executeJavaScript("!!document.querySelector('.shell .big')"), true, "the app rendered");
-  const bridge = "[typeof require, typeof process, typeof window.electronAPI?.getStats].join()";
-  assert.equal(await page.executeJavaScript(bridge), "undefined,undefined,function", "sandbox and preload");
+  const bridge = "[typeof require, typeof process, typeof window.electronAPI?.getSnapshot].join()";
+  assert.equal(await page.executeJavaScript(bridge), "undefined,undefined,function", "isolation and preload");
   await checkContentPolicy(page);
   await checkNavigation(page);
 };

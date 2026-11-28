@@ -10,9 +10,10 @@ interface ItemsSectionProps {
   /** The parent remounts this section when it changes, which restores the default order. */
   provider: Provider;
   showAccounts: boolean;
+  emptyText: string;
 }
 
-const ItemsSection = ({ items, provider, showAccounts }: ItemsSectionProps) => {
+const ItemsSection = ({ items, provider, showAccounts, emptyText }: ItemsSectionProps) => {
   const { sort, toggle } = useSort<ItemSortKey>(itemDefaultSort(provider));
   const sorted = useMemo(() => sortItems(items, sort, provider), [items, sort, provider]);
   const columns = [
@@ -51,7 +52,7 @@ const ItemsSection = ({ items, provider, showAccounts }: ItemsSectionProps) => {
           </table>
         </div>
       ) : (
-        <p className="empty">No items yet. Run a scan.</p>
+        <p className="empty">{emptyText}</p>
       )}
     </section>
   );

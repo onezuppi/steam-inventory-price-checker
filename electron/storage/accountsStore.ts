@@ -69,6 +69,18 @@ export const createAccountsStore = (env: AppEnv, notices: Notices) => {
 
   return {
     list: () => queue(async () => (await read()).accounts),
+    /** The account as `add` or `update` would save it. Throws what they would, and writes nothing. */
+    check: (input: unknown, originalId?: string) =>
+      queue(async () => {
+        const { accounts, blocked } = await read();
+        if (blocked) {
+          throw new Error(blocked);
+        }
+        if (originalId !== undefined) {
+          indexOfAccount(accounts, originalId);
+        }
+        return validated(input, accounts, originalId);
+      }),
     add: (input: unknown) => change((accounts) => [...accounts, validated(input, accounts)]),
     /** A different SteamID64 is a different Steam account, so its profile is forgotten. */
     update: (id64: string, input: unknown) =>

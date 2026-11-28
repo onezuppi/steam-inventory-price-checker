@@ -19,3 +19,5 @@ jobs:
       - run: npm run test:production
       - run: npm run test:electron
       - run: npm test
+      - run: npx electron-builder --win --publish never
+      - run: node scripts/verify-installed.mjs

@@ -44,6 +44,18 @@ jobs:
       - run: npm run test:production
       - run: npm run test:electron
       - run: npx electron-builder --win --publish never
+      # Installed apps update from these files: latest.yml names the installer and its checksum.
+      - name: Check the update metadata
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          installer="steam-inventory-price-checker-$version-setup.exe"
+          test -f "release/$installer"
+          test -f "release/$installer.blockmap"
+          grep -qx "version: $version" release/latest.yml
+          grep -qx "path: $installer" release/latest.yml
+      - name: Install, start and uninstall the app
+        run: node scripts/verify-installed.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -51,13 +63,23 @@ jobs:
             release/*.exe
             release/*.blockmap
             release/latest.yml
+      # Created as a draft, so no app sees a release before all of its files are there.
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          draft: true
+          fail_on_unmatched_files: true
           files: |
             release/*.exe
             release/*.blockmap
             release/latest.yml
           body_path: CHANGELOG.md
-          # A version with a suffix, such as v1.2.0-rc.1, is a pre-release.
+          # A version with a suffix, such as v1.2.0-rc.1, is a pre-release. Installed apps ignore
+          # pre-releases and drafts: they follow the latest full release only.
           prerelease: ${{ contains(github.ref_name, '-') }}
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false
