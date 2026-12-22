@@ -76,7 +76,8 @@
     "detectUpdateChannel": false
   },
   "overrides": {
-    "minimatch@^10.2.5": "11.0.8",
-    "minimatch@^9.0.3": "11.0.8"
+    "minimatch@^10.2.5": "11.0.10",
+    "minimatch@^9.0.3": "11.0.10",
+    "tar@^7": "8.1.9"
   }
 }
